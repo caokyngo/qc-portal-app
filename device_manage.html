@@ -4,17 +4,31 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script>
-  const pageUrl = new URL(window.location.href);
-
-  if (!pageUrl.searchParams.has("_fresh")) {
-    pageUrl.searchParams.set("_fresh", Date.now().toString());
-    window.location.replace(pageUrl.toString());
-  }
+    (function () {
+        // Xóa Service Worker và cache cũ để luôn load bản deploy mới nhất
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+                regs.forEach(function (reg) { reg.unregister(); });
+            }).catch(function () {});
+        }
+        if (window.caches && typeof window.caches.keys === 'function') {
+            window.caches.keys().then(function (keys) {
+                keys.forEach(function (k) { window.caches.delete(k); });
+            }).catch(function () {});
+        }
+        // Dọn dẹp _fresh param cũ nếu còn trên URL (từ bản trước)
+        var pageUrl = new URL(window.location.href);
+        if (pageUrl.searchParams.has('_fresh')) {
+            pageUrl.searchParams.delete('_fresh');
+            window.history.replaceState(null, '', pageUrl.pathname + pageUrl.search + pageUrl.hash);
+        }
+    })();
     </script>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>QC Portal - Mượn Thiết Bị</title>
+
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -68,24 +82,7 @@
     </script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-    <!-- Script PWA Auto Update -->
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('./sw.js').then(reg => {
-            reg.update();
-            reg.onupdatefound = () => {
-              const installingWorker = reg.installing;
-              installingWorker.onstatechange = () => {
-                if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                  window.location.reload();
-                }
-              };
-            };
-          });
-        });
-      }
-    </script>
+    <!-- Service Worker đã được unregister ở đầu trang để luôn load bản mới nhất -->
 
     <style>
         :root {
