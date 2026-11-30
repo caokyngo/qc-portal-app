@@ -4,12 +4,38 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script>
-  const pageUrl = new URL(window.location.href);
+    (function () {
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+                regs.forEach(function (reg) { reg.unregister(); });
+            }).catch(function () {});
+        }
+        if (window.caches && typeof window.caches.keys === 'function') {
+            window.caches.keys().then(function (keys) {
+                keys.forEach(function (k) { window.caches.delete(k); });
+            }).catch(function () {});
+        }
 
-  if (!pageUrl.searchParams.has("_fresh")) {
-    pageUrl.searchParams.set("_fresh", Date.now().toString());
-    window.location.replace(pageUrl.toString());
-  }
+        var pageUrl = new URL(window.location.href);
+        var now = Date.now();
+        var freshTs = Number(pageUrl.searchParams.get('_fresh') || 0);
+        var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+        var isReload = nav ? nav.type === 'reload' : false;
+
+        if (!freshTs || (now - freshTs > 5000) || (isReload && now - freshTs > 1500)) {
+            pageUrl.searchParams.set('_fresh', String(now));
+            window.location.replace(pageUrl.toString());
+            return;
+        }
+
+        window.addEventListener('DOMContentLoaded', function () {
+            var cleanUrl = new URL(window.location.href);
+            if (cleanUrl.searchParams.has('_fresh')) {
+                cleanUrl.searchParams.delete('_fresh');
+                window.history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+            }
+        });
+    })();
     </script>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
@@ -4330,7 +4356,7 @@
             };
 
             const lines = [];
-            if (doneRaw.length > 0) { lines.push('- PASSED: ' + doneOverall); lines.push(...consolidate(doneRaw, true)); }
+            if (doneRaw.length > 0) { lines.push('- DONE: ' + doneOverall); lines.push(...consolidate(doneRaw, true)); }
             if (inProgressRaw.length > 0) {
                 lines.push('- IN PROGRESS: ' + inProgressOverall);
                 const inProgressWithBreakdowns = inProgressRaw.map(item => {
@@ -4832,7 +4858,7 @@
                 const doneTasks = tasks.filter(task => task.status === 'done');
                 const remainingTasks = tasks.filter(task => task.status !== 'done');
                 if (doneTasks.length) {
-                    lines.push('  * PASSED:');
+                    lines.push('  * DONE:');
                     doneTasks.forEach(task => lines.push(`    + ${task.name}`));
                 }
                 if (remainingTasks.length) {
@@ -5194,6 +5220,51 @@
                 copyBtn.innerHTML = originalBtnHtml;
             }
         }
+
+        // ================= KIỂM TRA PHIÊN BẢN DEPLOY MỚI TỰ ĐỘNG =================
+        let currentAppVersion = null;
+        let lastVersionCheckAt = 0;
+        let versionReloadScheduled = false;
+
+        function reloadToLatestDeployVersion() {
+            if (versionReloadScheduled) return;
+            versionReloadScheduled = true;
+            if (typeof showToast === 'function') {
+                showToast('Có bản cập nhật mới', 'Đang tải phiên bản mới nhất vừa được cập nhật...');
+            }
+            setTimeout(() => {
+                const nextUrl = new URL(window.location.href);
+                nextUrl.searchParams.set('_fresh', String(Date.now()));
+                window.location.replace(nextUrl.toString());
+            }, 600);
+        }
+
+        async function checkLatestDeployVersion(force = false) {
+            const now = Date.now();
+            if (!force && now - lastVersionCheckAt < 15000) return;
+            lastVersionCheckAt = now;
+            try {
+                const res = await fetch('./version.json?_t=' + now, { cache: 'no-store' });
+                if (!res.ok) return;
+                const data = await res.json();
+                const remoteVersion = data && data.version ? String(data.version).trim() : '';
+                if (!remoteVersion) return;
+                if (!currentAppVersion) {
+                    currentAppVersion = remoteVersion;
+                } else if (remoteVersion !== currentAppVersion) {
+                    reloadToLatestDeployVersion();
+                }
+            } catch (e) {}
+        }
+
+        checkLatestDeployVersion(true);
+        window.addEventListener('focus', () => checkLatestDeployVersion(false));
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') checkLatestDeployVersion(false);
+        });
+        setInterval(() => {
+            if (document.visibilityState === 'visible') checkLatestDeployVersion(false);
+        }, 180000);
     </script>
 </body>
 </html>
