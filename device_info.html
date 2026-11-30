@@ -8,11 +8,32 @@
     <meta http-equiv="Expires" content="0">
     <title>QC Portal - Thông Tin Thiết Bị</title>
     
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                        display: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+                    }
+                }
+            }
+        };
+    </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#312e81">
+    <script>
+        try {
+            if (localStorage.getItem('qc_portal_theme') === 'dark') document.documentElement.classList.add('dark-mode');
+        } catch (e) {}
+    </script>
     
     <!-- FIREBASE SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -36,6 +57,59 @@
         });
       }
     </script>
+    <style>
+        :root {
+            --surface-bg: #f4f6fb;
+            --surface-card: #ffffff;
+            --surface-muted: #f1f5f9;
+            --border-default: #e2e8f0;
+            --border-strong: #cbd5e1;
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --accent-soft: #eef2ff;
+        }
+        html.dark-mode {
+            --surface-bg: #0b1120;
+            --surface-card: #131c31;
+            --surface-muted: #1e293b;
+            --border-default: #26334d;
+            --border-strong: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --accent-soft: rgba(99, 102, 241, 0.16);
+        }
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--surface-bg);
+            color: var(--text-primary);
+            -webkit-font-smoothing: antialiased;
+        }
+        h1, h2, h3, .font-display { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.55); }
+
+        html.dark-mode body, html.dark-mode main, html.dark-mode .bg-slate-50, html.dark-mode [class~="bg-slate-50/70"], html.dark-mode [class~="bg-slate-50/80"] { background-color: var(--surface-bg) !important; color: var(--text-primary) !important; }
+        html.dark-mode .bg-white { background-color: var(--surface-card) !important; }
+        html.dark-mode .bg-slate-100, html.dark-mode .bg-slate-200 { background-color: var(--surface-muted) !important; }
+        html.dark-mode .text-slate-900, html.dark-mode .text-slate-800, html.dark-mode .text-slate-700 { color: var(--text-primary) !important; }
+        html.dark-mode .text-slate-600, html.dark-mode .text-slate-500 { color: var(--text-secondary) !important; }
+        html.dark-mode .text-slate-400 { color: var(--text-muted) !important; }
+        html.dark-mode .border-slate-100, html.dark-mode .border-slate-200, html.dark-mode .border-slate-300 { border-color: var(--border-default) !important; }
+        html.dark-mode input, html.dark-mode select { background-color: #0f172a !important; color: var(--text-primary) !important; border-color: var(--border-strong) !important; color-scheme: dark; }
+        html.dark-mode input::placeholder { color: var(--text-muted) !important; }
+        html.dark-mode .bg-indigo-50 { background-color: var(--accent-soft) !important; }
+        html.dark-mode .border-indigo-200 { border-color: rgba(99, 102, 241, 0.32) !important; }
+        html.dark-mode .text-indigo-900, html.dark-mode .text-indigo-700 { color: #c7d2fe !important; }
+        html.dark-mode .text-indigo-600 { color: #a5b4fc !important; }
+        html.dark-mode #themeToggleBtn { background-color: var(--surface-muted); color: #fbbf24; border-color: var(--border-strong); }
+        html.dark-mode table thead { background-color: #192338 !important; }
+        html.dark-mode table tbody tr { border-color: var(--border-default) !important; }
+    </style>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans h-screen w-full flex overflow-hidden">
 
@@ -43,88 +117,96 @@
     <div id="sidebarOverlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/60 z-40 hidden md:hidden backdrop-blur-sm transition-opacity opacity-0"></div>
 
     <!-- ================= SIDEBAR MENU RESPONSIVE (BACKGROUND TRÙNG KHÁNH) ================= -->
-    <aside id="mainSidebar" class="fixed md:relative top-0 left-0 h-screen w-[290px] md:w-[290px] text-white flex flex-col flex-shrink-0 shadow-2xl z-50 transition-transform duration-300 -translate-x-full md:translate-x-0 bg-cover bg-center bg-no-repeat"
-           style="background-image: linear-gradient(to bottom, rgba(15, 23, 42, 0.65), rgba(30, 27, 75, 0.75)), url('./trungkhanh.jpg');">
+    <aside id="mainSidebar" class="fixed md:relative top-0 left-0 h-screen w-[280px] md:w-[264px] text-white flex flex-col flex-shrink-0 shadow-2xl z-50 transition-transform duration-300 -translate-x-full md:translate-x-0 bg-cover bg-center bg-no-repeat border-r border-slate-900/20"
+           style="background-image: linear-gradient(180deg, rgba(15, 23, 42, 0.82) 0%, rgba(17, 24, 39, 0.88) 55%, rgba(30, 27, 75, 0.92) 100%), url('./trungkhanh.jpg');">
         
-        <div class="h-[72px] flex items-center justify-between px-6 border-b border-white/10 bg-black/20 backdrop-blur-md">
-            <div class="flex items-center gap-3">
-                <i class="fa-solid fa-square-poll-vertical text-indigo-300 text-[28px]"></i>
-                <div>
-                    <h1 class="text-xl font-bold leading-tight drop-shadow-md">QC Portal</h1>
-                    <p class="text-indigo-200 text-[11px] font-medium tracking-wide">Report & Device Tool</p>
+        <div class="h-[68px] flex items-center justify-between px-5 border-b border-white/10 bg-slate-950/30 backdrop-blur-md">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-lg bg-indigo-500/25 border border-indigo-400/30 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-square-poll-vertical text-indigo-300 text-lg" aria-hidden="true"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-base font-extrabold tracking-tight leading-tight text-white">QC Portal</h1>
+                    <p class="text-slate-300 text-[11px] font-medium tracking-wide truncate">Report &amp; Device Tool</p>
                 </div>
             </div>
             <!-- Nút đóng Menu trên Mobile -->
-            <button onclick="toggleSidebar()" class="md:hidden text-white/70 hover:text-white focus:outline-none">
-                <i class="fa-solid fa-xmark text-2xl"></i>
+            <button type="button" onclick="toggleSidebar()" aria-label="Đóng menu" class="md:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg text-white/75 hover:text-white hover:bg-white/10 transition focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                <i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i>
             </button>
         </div>
 
-        <nav class="flex flex-col gap-2.5 p-4 overflow-y-auto flex-1 bg-transparent custom-scrollbar">
-            <a href="index" class="whitespace-nowrap flex items-center gap-3 px-4 py-3.5 text-sm font-bold rounded-xl transition border border-white/15 bg-white/10 hover:bg-white/25 hover:border-white/40 text-white backdrop-blur-md shadow-sm">
-                <i class="fa-solid fa-chart-line w-5 text-center text-lg"></i> <span>Báo Cáo Daily</span>
+        <nav aria-label="Điều hướng chính" class="flex flex-col gap-1.5 p-3.5 overflow-y-auto flex-1 bg-transparent custom-scrollbar">
+            <span class="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Workspace</span>
+            <a href="index" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-medium rounded-xl transition border border-transparent hover:border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white backdrop-blur-sm">
+                <i class="fa-solid fa-chart-line w-5 text-center text-base text-slate-300" aria-hidden="true"></i> <span>Báo Cáo Daily</span>
             </a>
-            
-            <a href="device_manage" class="whitespace-nowrap flex items-center gap-3 px-4 py-3.5 text-sm font-bold rounded-xl transition border border-white/15 bg-white/10 hover:bg-white/25 hover:border-white/40 text-white backdrop-blur-md shadow-sm">
-                <i class="fa-solid fa-mobile-screen-button w-5 text-center text-lg"></i> <span>Mượn Device</span>
+            <a href="task-progress.html" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-medium rounded-xl transition border border-transparent hover:border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white backdrop-blur-sm">
+                <i class="fa-solid fa-chart-column w-5 text-center text-base text-slate-300" aria-hidden="true"></i> <span>Tạo/xem sheet report</span>
             </a>
-            
+            <span class="px-3 pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Thiết bị</span>
+            <a href="device_manage" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-medium rounded-xl transition border border-transparent hover:border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white backdrop-blur-sm">
+                <i class="fa-solid fa-mobile-screen-button w-5 text-center text-base text-slate-300" aria-hidden="true"></i> <span>Mượn Device</span>
+            </a>
             <!-- NÚT ACTIVE: Thông tin Device -->
-            <a href="device_info" class="whitespace-nowrap flex items-center gap-3 px-4 py-3.5 text-sm font-bold rounded-xl transition border border-indigo-300/50 bg-indigo-600/70 hover:bg-indigo-500/70 text-white backdrop-blur-md shadow-lg">
-                <i class="fa-solid fa-circle-info w-5 text-center text-lg"></i> <span>Thông tin Device</span>
+            <a href="device_info" aria-current="page" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-semibold rounded-xl transition border border-indigo-400/40 bg-indigo-600/80 hover:bg-indigo-500/85 text-white backdrop-blur-md shadow-sm relative">
+                <span class="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-indigo-200" aria-hidden="true"></span>
+                <i class="fa-solid fa-circle-info w-5 text-center text-base text-indigo-100" aria-hidden="true"></i> <span>Thông tin Device</span>
             </a>
-            
         </nav>
     </aside>
 
     <!-- ================= MAIN CONTENT ================= -->
     <div class="flex-1 flex flex-col h-full overflow-hidden bg-slate-50 relative">
-        <header class="bg-white text-slate-800 shadow-sm border-b border-slate-200 z-10 p-3 px-4 md:px-6 flex justify-between items-center min-h-[72px]">
-            <div class="flex items-center gap-3 flex-1 shrink-0">
+        <header class="bg-white text-slate-800 border-b border-slate-200 z-10 px-4 md:px-6 flex justify-between items-center h-[68px] min-h-[68px]">
+            <div class="flex items-center gap-2.5 flex-1 min-w-0">
                 <!-- Nút Hamburger Mở Menu trên Mobile -->
-                <button onclick="toggleSidebar()" class="md:hidden text-slate-500 hover:text-indigo-600 focus:outline-none p-1 transition">
-                    <i class="fa-solid fa-bars text-xl"></i>
+                <button type="button" onclick="toggleSidebar()" aria-label="Mở menu điều hướng" class="md:hidden w-10 h-10 inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                    <i class="fa-solid fa-bars text-lg" aria-hidden="true"></i>
                 </button>
-                <h2 class="text-xl font-bold text-slate-800 hidden sm:block">Danh Sách Thiết Bị</h2>
-                <h2 class="text-lg font-bold text-slate-800 sm:hidden">DS Thiết Bị</h2>
+                <h2 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 hidden sm:block truncate">Danh Sách Thiết Bị</h2>
+                <h2 class="text-base font-bold tracking-tight text-slate-900 sm:hidden truncate">DS Thiết Bị</h2>
+                <button type="button" id="themeToggleBtn" data-theme-toggle onclick="togglePortalDarkMode()" aria-label="Bật chế độ tối" aria-pressed="false" title="Bật chế độ tối" class="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <i class="fa-solid fa-moon text-sm" aria-hidden="true"></i>
+                </button>
             </div>
             
-            <div class="flex items-center gap-4">
-                <div class="bg-indigo-50 text-indigo-700 border border-indigo-200 px-4 py-2 rounded-xl text-sm font-bold shadow-sm">
-                    Tổng: <span id="totalDeviceBadge" class="text-indigo-600 text-base ml-1">0</span> máy
+            <div class="flex items-center gap-3">
+                <div class="bg-indigo-50 text-indigo-700 border border-indigo-200 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold tabular-nums">
+                    Tổng: <span id="totalDeviceBadge" class="text-indigo-600 font-bold ml-1">0</span> máy
                 </div>
             </div>
         </header>
 
-        <main class="flex-1 overflow-y-auto p-4 md:p-6 relative">
-            <div class="w-full mx-auto 2xl:max-w-[1600px] space-y-6">
+        <main class="flex-1 overflow-y-auto p-4 md:p-6 relative custom-scrollbar">
+            <div class="w-full mx-auto 2xl:max-w-[1600px] space-y-5">
                 <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden w-full">
-                    <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4 bg-slate-50/80">
-                        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
-                            <i class="fa-solid fa-mobile-screen text-indigo-600"></i> Cấu hình & Hiệu năng
+                    <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3.5 bg-slate-50/70">
+                        <h3 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-mobile-screen text-indigo-600" aria-hidden="true"></i> Cấu hình &amp; Hiệu năng
                         </h3>
                         
-                        <div class="flex flex-wrap sm:flex-nowrap items-center gap-3 w-full sm:w-auto">
+                        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full sm:w-auto">
                             <div class="relative w-full sm:w-72">
-                                <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                                <input type="text" id="searchInput" oninput="searchDevices()" placeholder="Tìm tên máy, OS..." class="w-full h-10 bg-white border border-slate-300 text-slate-700 font-medium text-xs rounded-xl pl-9 pr-4 focus:ring-2 focus:ring-indigo-500 outline-none shadow-sm transition">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none" aria-hidden="true"></i>
+                                <input type="text" id="searchInput" oninput="searchDevices()" placeholder="Tìm tên máy, OS..." aria-label="Tìm tên máy, OS" class="w-full h-9 bg-white border border-slate-200 text-slate-700 font-medium text-xs rounded-lg pl-8 pr-3 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition">
                             </div>
-                            <button onclick="openDeviceModal()" class="w-full sm:w-auto whitespace-nowrap h-10 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-2">
-                                <i class="fa-solid fa-plus"></i> Thêm mới
+                            <button type="button" onclick="openDeviceModal()" class="w-full sm:w-auto whitespace-nowrap h-9 px-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm transition flex items-center justify-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <i class="fa-solid fa-plus" aria-hidden="true"></i> Thêm mới
                             </button>
                         </div>
                     </div>
 
-                    <div class="overflow-x-auto min-h-[500px]">
-                        <table class="w-full text-sm text-left text-slate-600 min-w-[700px]">
-                            <thead class="text-slate-700 uppercase bg-slate-100 sticky top-0 border-b border-slate-200 text-xs font-bold">
+                    <div class="overflow-x-auto min-h-[500px] custom-scrollbar">
+                        <table class="w-full text-xs sm:text-sm text-left text-slate-600 min-w-[700px]">
+                            <thead class="text-[11px] text-slate-600 uppercase tracking-wider bg-slate-100 sticky top-0 border-b border-slate-200 font-bold z-10">
                                 <tr>
-                                    <th class="px-5 py-4 w-16 text-center">STT</th>
-                                    <th class="px-5 py-4">Tên Thiết Bị</th>
-                                    <th class="px-5 py-4 w-32">Nền Tảng</th>
-                                    <th class="px-5 py-4 w-40">Phiên Bản OS</th>
-                                    <th class="px-5 py-4 w-32">Hiệu Năng</th>
-                                    <th class="px-5 py-4 w-28 text-center">Thao tác</th>
+                                    <th class="px-5 py-3.5 w-16 text-center">STT</th>
+                                    <th class="px-5 py-3.5">Tên Thiết Bị</th>
+                                    <th class="px-5 py-3.5 w-32">Nền Tảng</th>
+                                    <th class="px-5 py-3.5 w-40">Phiên Bản OS</th>
+                                    <th class="px-5 py-3.5 w-32">Hiệu Năng</th>
+                                    <th class="px-5 py-3.5 w-28 text-center">Thao tác</th>
                                 </tr>
                             </thead>
                             <tbody id="deviceTableBody" class="divide-y divide-slate-200 font-medium">
@@ -138,27 +220,27 @@
     </div>
 
     <!-- ================= MODAL THÊM/SỬA THIẾT BỊ ================= -->
-    <div id="deviceModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform transition-all">
-            <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
-                <h3 id="deviceModalTitle" class="text-lg font-bold text-indigo-900 flex items-center gap-2">
-                    <i class="fa-solid fa-mobile-button text-indigo-600"></i> Thêm Mới Thiết Bị
+    <div id="deviceModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="deviceModalTitle">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform transition-all">
+            <div class="px-5 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50/70">
+                <h3 id="deviceModalTitle" class="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-mobile-button text-indigo-600" aria-hidden="true"></i> Thêm Mới Thiết Bị
                 </h3>
-                <button onclick="closeDeviceModal()" class="text-slate-400 hover:text-rose-500 transition outline-none">
-                    <i class="fa-solid fa-xmark text-xl"></i>
+                <button type="button" onclick="closeDeviceModal()" aria-label="Đóng" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-500 hover:bg-slate-100 transition outline-none">
+                    <i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i>
                 </button>
             </div>
             
-            <div class="p-6 space-y-4">
+            <div class="p-5 space-y-4">
                 <input type="hidden" id="modalDeviceId">
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Tên Thiết Bị <span class="text-red-500">*</span></label>
-                    <input type="text" id="modalDeviceName" placeholder="VD: iPhone 14 Pro Max" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none transition">
+                    <label for="modalDeviceName" class="block text-xs font-semibold text-slate-700 mb-1.5">Tên Thiết Bị <span class="text-rose-500">*</span></label>
+                    <input type="text" id="modalDeviceName" placeholder="VD: iPhone 14 Pro Max" class="w-full h-10 border border-slate-200 rounded-lg px-3 text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition">
                 </div>
-                <div class="grid grid-cols-2 gap-4">
+                <div class="grid grid-cols-2 gap-3.5">
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Nền Tảng</label>
-                        <select id="modalDeviceType" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none bg-white cursor-pointer">
+                        <label for="modalDeviceType" class="block text-xs font-semibold text-slate-700 mb-1.5">Nền Tảng</label>
+                        <select id="modalDeviceType" class="w-full h-10 border border-slate-200 rounded-lg px-3 text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none bg-white cursor-pointer">
                             <option value="iOS">iOS</option>
                             <option value="Android">Android</option>
                             <option value="PC">PC</option>
@@ -166,8 +248,8 @@
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Hiệu Năng</label>
-                        <select id="modalDevicePerf" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none bg-white cursor-pointer">
+                        <label for="modalDevicePerf" class="block text-xs font-semibold text-slate-700 mb-1.5">Hiệu Năng</label>
+                        <select id="modalDevicePerf" class="w-full h-10 border border-slate-200 rounded-lg px-3 text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none bg-white cursor-pointer">
                             <option value="Mạnh">Mạnh</option>
                             <option value="Trung">Trung bình</option>
                             <option value="Yếu">Yếu</option>
@@ -176,33 +258,48 @@
                     </div>
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Phiên Bản OS <span class="text-slate-400 font-normal">(Tùy chọn)</span></label>
-                    <input type="text" id="modalDeviceOS" placeholder="VD: iOS 16.4.1" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none transition">
+                    <label for="modalDeviceOS" class="block text-xs font-semibold text-slate-700 mb-1.5">Phiên Bản OS <span class="text-slate-400 font-normal">(Tùy chọn)</span></label>
+                    <input type="text" id="modalDeviceOS" placeholder="VD: iOS 16.4.1" class="w-full h-10 border border-slate-200 rounded-lg px-3 text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition">
                 </div>
             </div>
 
-            <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-3">
-                <button onclick="closeDeviceModal()" class="px-5 py-2.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl transition shadow-sm">Hủy Bỏ</button>
-                <button id="btnSaveDevice" onclick="saveDevice()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition shadow-sm flex items-center gap-2">
-                    <i class="fa-solid fa-floppy-disk"></i> Lưu Thông Tin
+            <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex justify-end gap-2.5">
+                <button type="button" onclick="closeDeviceModal()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg transition">Hủy Bỏ</button>
+                <button type="button" id="btnSaveDevice" onclick="saveDevice()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg transition shadow-sm flex items-center gap-1.5">
+                    <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Lưu Thông Tin
                 </button>
             </div>
         </div>
     </div>
 
     <!-- Modal Alert -->
-    <div id="customAlertModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden p-8 text-center space-y-4">
-            <div id="customAlertIcon" class="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-4xl shadow-inner">
-                <i class="fa-solid fa-circle-check"></i>
+    <div id="customAlertModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="customAlertTitle">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-sm overflow-hidden p-7 text-center space-y-4">
+            <div id="customAlertIcon" class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl">
+                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
             </div>
-            <h3 class="text-xl font-bold text-slate-800" id="customAlertTitle">Thành công!</h3>
+            <h3 class="text-lg font-bold text-slate-800" id="customAlertTitle">Thành công!</h3>
             <p class="text-sm text-slate-600 font-medium" id="customAlertMessage">Đã thực hiện xong thao tác.</p>
-            <button onclick="document.getElementById('customAlertModal').classList.add('hidden')" class="w-full px-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm transition mt-2">OK</button>
+            <button type="button" onclick="document.getElementById('customAlertModal').classList.add('hidden')" class="w-full px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm transition mt-2">OK</button>
         </div>
     </div>
 
     <script>
+        function updatePortalThemeBtn() {
+            const isDark = document.documentElement.classList.contains('dark-mode');
+            const btn = document.getElementById('themeToggleBtn');
+            if (!btn) return;
+            btn.innerHTML = isDark ? '<i class="fa-solid fa-sun text-sm" aria-hidden="true"></i>' : '<i class="fa-solid fa-moon text-sm" aria-hidden="true"></i>';
+            btn.setAttribute('aria-pressed', String(isDark));
+            btn.setAttribute('aria-label', isDark ? 'Bật chế độ sáng' : 'Bật chế độ tối');
+            btn.title = isDark ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối';
+        }
+        function togglePortalDarkMode() {
+            const isDark = document.documentElement.classList.toggle('dark-mode');
+            try { localStorage.setItem('qc_portal_theme', isDark ? 'dark' : 'light'); } catch (e) {}
+            updatePortalThemeBtn();
+        }
+        document.addEventListener('DOMContentLoaded', updatePortalThemeBtn);
         // JS ẨN/HIỆN SIDEBAR MOBILE
         function toggleSidebar() {
             const sidebar = document.getElementById('mainSidebar');
