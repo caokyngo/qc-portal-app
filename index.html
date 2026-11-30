@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script>
     (function () {
+        // Xóa Service Worker và cache cũ để luôn load bản deploy mới nhất
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.getRegistrations().then(function (regs) {
                 regs.forEach(function (reg) { reg.unregister(); });
@@ -15,26 +16,12 @@
                 keys.forEach(function (k) { window.caches.delete(k); });
             }).catch(function () {});
         }
-
+        // Dọn dẹp _fresh param cũ nếu còn trên URL (từ bản trước)
         var pageUrl = new URL(window.location.href);
-        var now = Date.now();
-        var freshTs = Number(pageUrl.searchParams.get('_fresh') || 0);
-        var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-        var isReload = nav ? nav.type === 'reload' : false;
-
-        if (!freshTs || (now - freshTs > 5000) || (isReload && now - freshTs > 1500)) {
-            pageUrl.searchParams.set('_fresh', String(now));
-            window.location.replace(pageUrl.toString());
-            return;
+        if (pageUrl.searchParams.has('_fresh')) {
+            pageUrl.searchParams.delete('_fresh');
+            window.history.replaceState(null, '', pageUrl.pathname + pageUrl.search + pageUrl.hash);
         }
-
-        window.addEventListener('DOMContentLoaded', function () {
-            var cleanUrl = new URL(window.location.href);
-            if (cleanUrl.searchParams.has('_fresh')) {
-                cleanUrl.searchParams.delete('_fresh');
-                window.history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
-            }
-        });
     })();
     </script>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
