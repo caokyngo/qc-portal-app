@@ -16,8 +16,24 @@
     <meta http-equiv="Expires" content="0">
     <title>QC Portal - Mượn Thiết Bị</title>
     
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <!-- Cảnh báo Tailwind CDN là bình thường, không ảnh hưởng chức năng -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                        display: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+                    }
+                }
+            }
+        };
+    </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
@@ -28,6 +44,11 @@
     <!-- Cấu hình PWA -->
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#312e81">
+    <script>
+        try {
+            if (localStorage.getItem('qc_portal_theme') === 'dark') document.documentElement.classList.add('dark-mode');
+        } catch (e) {}
+    </script>
 
     <script>
         let loggedInUser = null;
@@ -67,15 +88,76 @@
     </script>
 
     <style>
-        .travel-marquee { width: 100%; max-width: 460px; overflow: hidden; mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent); -webkit-mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent); }
-        .travel-marquee-track { display: flex; width: max-content; animation: travel-marquee-scroll 18s linear infinite; will-change: transform; }
-        .travel-marquee-group { display: flex; flex: 0 0 auto; align-items: center; padding-right: 2.5rem; gap: 2.5rem; }
-        .travel-marquee-message { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 16px; font-weight: 800; letter-spacing: 0.2px; line-height: 1.5; background: linear-gradient(90deg, #ea580c 0%, #d97706 50%, #ca8a04 100%); -webkit-background-clip: text; background-clip: text; color: transparent; animation: travel-blink 1.2s infinite ease-in-out; }
-        .travel-marquee-message i { color: #ea580c; font-size: 15.5px; }
-        .travel-marquee-count { font-size: 17px; font-weight: 900; background: linear-gradient(90deg, #c2410c 0%, #ea580c 100%); -webkit-background-clip: text; background-clip: text; color: transparent; padding: 0 2px; }
+        :root {
+            --surface-bg: #f4f6fb;
+            --surface-card: #ffffff;
+            --surface-subtle: #f8fafc;
+            --surface-muted: #f1f5f9;
+            --border-default: #e2e8f0;
+            --border-strong: #cbd5e1;
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --accent-primary: #4f46e5;
+            --accent-soft: #eef2ff;
+        }
+        html.dark-mode {
+            --surface-bg: #0b1120;
+            --surface-card: #131c31;
+            --surface-subtle: #192338;
+            --surface-muted: #1e293b;
+            --border-default: #26334d;
+            --border-strong: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --accent-primary: #6366f1;
+            --accent-soft: rgba(99, 102, 241, 0.16);
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--surface-bg);
+            color: var(--text-primary);
+            -webkit-font-smoothing: antialiased;
+        }
+        h1, h2, h3, .font-display { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.55); }
+
+        .travel-marquee { width: 100%; max-width: 440px; overflow: hidden; mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent); -webkit-mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent); }
+        .travel-marquee-track { display: flex; width: max-content; animation: travel-marquee-scroll 22s linear infinite; will-change: transform; }
+        .travel-marquee:hover .travel-marquee-track { animation-play-state: paused; }
+        .travel-marquee-group { display: flex; flex-grow: 0; flex-shrink: 0; align-items: center; padding-right: 2.5rem; gap: 2.5rem; }
+        .travel-marquee-message { display: inline-flex; align-items: center; gap: 0.45rem; white-space: nowrap; font-size: 13px; font-weight: 600; letter-spacing: 0.1px; line-height: 1.5; color: #d97706; }
+        .travel-marquee-message i { color: #ea580c; font-size: 13px; }
+        .travel-marquee-count { font-size: 14px; font-weight: 800; color: #c2410c; padding: 0 2px; }
         @keyframes travel-marquee-scroll { to { transform: translateX(-50%); } }
-        @keyframes travel-blink { 0%, 100% { opacity: 1; filter: drop-shadow(0 0 1px rgba(234, 88, 12, 0.4)); } 50% { opacity: 0.45; filter: drop-shadow(0 0 5px rgba(234, 88, 12, 0.7)); } }
         .soft-text { letter-spacing: 0.1px; }
+        @media (prefers-reduced-motion: reduce) { .travel-marquee-track { animation: none; } }
+
+        html.dark-mode body, html.dark-mode main, html.dark-mode .bg-slate-50, html.dark-mode [class~="bg-slate-50/70"], html.dark-mode [class~="bg-slate-50/90"] { background-color: var(--surface-bg) !important; color: var(--text-primary) !important; }
+        html.dark-mode .bg-white, html.dark-mode [class~="bg-white/90"], html.dark-mode [class~="bg-white/80"] { background-color: var(--surface-card) !important; }
+        html.dark-mode .bg-slate-100, html.dark-mode .bg-slate-200 { background-color: var(--surface-muted) !important; }
+        html.dark-mode .text-slate-900, html.dark-mode .text-slate-800, html.dark-mode .text-slate-700 { color: var(--text-primary) !important; }
+        html.dark-mode .text-slate-600, html.dark-mode .text-slate-500 { color: var(--text-secondary) !important; }
+        html.dark-mode .text-slate-400 { color: var(--text-muted) !important; }
+        html.dark-mode .border-slate-100, html.dark-mode .border-slate-200, html.dark-mode .border-slate-300 { border-color: var(--border-default) !important; }
+        html.dark-mode input:not([type="checkbox"]):not([type="radio"]), html.dark-mode select { background-color: #0f172a !important; color: var(--text-primary) !important; border-color: var(--border-strong) !important; color-scheme: dark; }
+        html.dark-mode input::placeholder { color: var(--text-muted) !important; }
+        html.dark-mode .bg-indigo-50, html.dark-mode .bg-indigo-100 { background-color: var(--accent-soft) !important; }
+        html.dark-mode .border-indigo-200 { border-color: rgba(99, 102, 241, 0.32) !important; }
+        html.dark-mode .text-indigo-900, html.dark-mode .text-indigo-800, html.dark-mode .text-indigo-700 { color: #c7d2fe !important; }
+        html.dark-mode .text-indigo-600 { color: #a5b4fc !important; }
+        html.dark-mode .hover\:bg-slate-100:hover, html.dark-mode .hover\:bg-slate-200:hover { background-color: #26334d !important; }
+        html.dark-mode #themeToggleBtn { background-color: var(--surface-muted); color: #fbbf24; border-color: var(--border-strong); }
+        html.dark-mode .travel-marquee-message { color: #fbbf24; }
+        html.dark-mode .travel-marquee-message i, html.dark-mode .travel-marquee-count { color: #f59e0b; }
+        html.dark-mode table thead { background-color: #192338 !important; }
+        html.dark-mode table tbody tr { border-color: var(--border-default) !important; }
     </style>
 </head>
 
@@ -86,51 +168,58 @@
     <div id="sidebarOverlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/60 z-40 hidden md:hidden backdrop-blur-sm transition-opacity opacity-0"></div>
 
     <!-- ================= SIDEBAR MENU RESPONSIVE ================= -->
-    <aside id="mainSidebar" class="fixed md:relative top-0 left-0 h-screen w-[290px] md:w-[290px] text-white flex flex-col flex-shrink-0 shadow-2xl z-50 transition-transform duration-300 -translate-x-full md:translate-x-0 bg-cover bg-center bg-no-repeat"
-           style="background-image: linear-gradient(to bottom, rgba(15, 23, 42, 0.65), rgba(30, 27, 75, 0.75)), url('./trungkhanh.jpg');">
+    <aside id="mainSidebar" class="fixed md:relative top-0 left-0 h-screen w-[280px] md:w-[264px] text-white flex flex-col flex-shrink-0 shadow-2xl z-50 transition-transform duration-300 -translate-x-full md:translate-x-0 bg-cover bg-center bg-no-repeat border-r border-slate-900/20"
+           style="background-image: linear-gradient(180deg, rgba(15, 23, 42, 0.82) 0%, rgba(17, 24, 39, 0.88) 55%, rgba(30, 27, 75, 0.92) 100%), url('./trungkhanh.jpg');">
         
-        <div class="h-[72px] flex items-center justify-between px-6 border-b border-white/10 bg-black/20 backdrop-blur-md">
-            <div class="flex items-center gap-3">
-                <i class="fa-solid fa-square-poll-vertical text-indigo-300 text-[28px]"></i>
-                <div>
-                    <h1 class="text-xl font-bold leading-tight drop-shadow-md">QC Portal</h1>
-                    <p class="text-indigo-200 text-[11px] font-medium tracking-wide">Report & Device Tool</p>
+        <div class="h-[68px] flex items-center justify-between px-5 border-b border-white/10 bg-slate-950/30 backdrop-blur-md">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-lg bg-indigo-500/25 border border-indigo-400/30 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-square-poll-vertical text-indigo-300 text-lg" aria-hidden="true"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-base font-extrabold tracking-tight leading-tight text-white">QC Portal</h1>
+                    <p class="text-slate-300 text-[11px] font-medium tracking-wide truncate">Report &amp; Device Tool</p>
                 </div>
             </div>
-            <button onclick="toggleSidebar()" class="md:hidden text-white/70 hover:text-white focus:outline-none"><i class="fa-solid fa-xmark text-2xl"></i></button>
+            <button type="button" onclick="toggleSidebar()" aria-label="Đóng menu" class="md:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg text-white/75 hover:text-white hover:bg-white/10 transition focus:outline-none focus:ring-2 focus:ring-indigo-400"><i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
         </div>
 
-        <nav class="flex flex-col gap-2.5 p-4 overflow-y-auto flex-1 bg-transparent custom-scrollbar">
-            <a href="index" class="whitespace-nowrap flex items-center gap-3 px-4 py-3.5 text-sm font-bold rounded-xl transition border border-white/15 bg-white/10 hover:bg-white/25 hover:border-white/40 text-white backdrop-blur-md shadow-sm">
-                <i class="fa-solid fa-chart-line w-5 text-center text-lg"></i> <span>Báo Cáo Daily</span>
+        <nav aria-label="Điều hướng chính" class="flex flex-col gap-1.5 p-3.5 overflow-y-auto flex-1 bg-transparent custom-scrollbar">
+            <span class="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Workspace</span>
+            <a href="index" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-medium rounded-xl transition border border-transparent hover:border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white backdrop-blur-sm">
+                <i class="fa-solid fa-chart-line w-5 text-center text-base text-slate-300" aria-hidden="true"></i> <span>Báo Cáo Daily</span>
             </a>
-            <a href="task-progress.html" class="whitespace-nowrap flex items-center gap-3 px-4 py-3.5 text-sm font-bold rounded-xl transition border border-white/15 bg-white/10 hover:bg-white/25 hover:border-white/40 text-white backdrop-blur-md shadow-sm">
-                <i class="fa-solid fa-chart-column w-5 text-center text-lg"></i>
+            <a href="task-progress.html" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-medium rounded-xl transition border border-transparent hover:border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white backdrop-blur-sm">
+                <i class="fa-solid fa-chart-column w-5 text-center text-base text-slate-300" aria-hidden="true"></i>
                 <span>Tạo/xem sheet report</span>
             </a>
+            <span class="px-3 pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Thiết bị</span>
             <!-- NÚT ACTIVE TRANG NÀY -->
-            <a href="device_manage" class="whitespace-nowrap flex items-center gap-3 px-4 py-3.5 text-sm font-bold rounded-xl transition border border-indigo-300/50 bg-indigo-600/70 hover:bg-indigo-500/70 text-white backdrop-blur-md shadow-lg">
-                <i class="fa-solid fa-mobile-screen-button w-5 text-center text-lg"></i> <span>Mượn Device</span>
+            <a href="device_manage" aria-current="page" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-semibold rounded-xl transition border border-indigo-400/40 bg-indigo-600/80 hover:bg-indigo-500/85 text-white backdrop-blur-md shadow-sm relative">
+                <span class="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-indigo-200" aria-hidden="true"></span>
+                <i class="fa-solid fa-mobile-screen-button w-5 text-center text-base text-indigo-100" aria-hidden="true"></i> <span>Mượn Device</span>
             </a>
-            
-            <a href="device_info" class="whitespace-nowrap flex items-center gap-3 px-4 py-3.5 text-sm font-bold rounded-xl transition border border-white/15 bg-white/10 hover:bg-white/25 hover:border-white/40 text-white backdrop-blur-md shadow-sm">
-                <i class="fa-solid fa-circle-info w-5 text-center text-lg"></i> <span>Thông tin Device</span>
+            <a href="device_info" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-medium rounded-xl transition border border-transparent hover:border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white backdrop-blur-sm">
+                <i class="fa-solid fa-circle-info w-5 text-center text-base text-slate-300" aria-hidden="true"></i> <span>Thông tin Device</span>
             </a>
         </nav>
     </aside>
 
-    <!-- ================= MAIN CONTENT TRONG SUỐT ================= -->
-    <div class="flex-1 flex flex-col h-full overflow-hidden bg-transparent relative">
-        <header class="bg-white/80 backdrop-blur-md text-slate-800 shadow-sm border-b border-white/30 z-30 md:z-50 p-3 px-4 md:px-6 flex justify-between items-center min-h-[72px] relative">
-            <div class="flex items-center gap-3 flex-1 shrink-0">
-                <button onclick="toggleSidebar()" class="md:hidden text-slate-500 hover:text-indigo-600 focus:outline-none p-1 transition"><i class="fa-solid fa-bars text-xl"></i></button>
-                <h2 class="text-xl font-bold text-slate-800 hidden sm:block">Mượn/Trả Thiết Bị</h2>
-                <h2 class="text-lg font-bold text-slate-800 sm:hidden">Mượn Máy</h2>
+    <!-- ================= MAIN CONTENT ================= -->
+    <div class="flex-1 flex flex-col h-full overflow-hidden bg-slate-50 relative">
+        <header class="bg-white text-slate-800 border-b border-slate-200 z-30 md:z-40 px-4 md:px-6 flex justify-between items-center h-[68px] min-h-[68px] relative">
+            <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                <button type="button" onclick="toggleSidebar()" aria-label="Mở menu điều hướng" class="md:hidden w-10 h-10 inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"><i class="fa-solid fa-bars text-lg" aria-hidden="true"></i></button>
+                <h2 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 hidden sm:block truncate">Mượn/Trả Thiết Bị</h2>
+                <h2 class="text-base font-bold tracking-tight text-slate-900 sm:hidden truncate">Mượn Máy</h2>
+                <button type="button" id="themeToggleBtn" data-theme-toggle onclick="togglePortalDarkMode()" aria-label="Bật chế độ tối" aria-pressed="false" title="Bật chế độ tối" class="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <i class="fa-solid fa-moon text-sm" aria-hidden="true"></i>
+                </button>
             </div>
 
             <!-- Thông báo đếm ngược -->
             <div class="hidden lg:flex flex-1 min-w-0 justify-center items-center">
-                <div class="w-full max-w-[460px] px-4 py-2 rounded-full bg-white/70 backdrop-blur-md border border-white/40 shadow-sm cursor-default">
+                <div class="w-full max-w-[440px] px-3.5 py-1.5 rounded-full bg-slate-50/90 border border-slate-200/80 cursor-default">
                     <div class="travel-marquee">
                         <div class="travel-marquee-track">
                             <div class="travel-marquee-group">
@@ -146,23 +235,23 @@
                 </div>
             </div>
 
-            <div class="flex-1 flex justify-end items-center gap-4">
+            <div class="flex-1 flex justify-end items-center gap-3">
                 <div id="authSection" class="relative flex items-center min-h-[40px]">
                     <div id="g_id_onload" data-client_id="149310433677-uvpoilv41na98qdjlj58cpmfl8u9946e.apps.googleusercontent.com" data-callback="handleCredentialResponse" data-auto_prompt="false"></div>
-                    <div id="loginOption" class="relative cursor-pointer flex items-center gap-2.5 px-3 py-1.5 bg-white/80 hover:bg-white backdrop-blur-md rounded-xl border border-white/40 transition overflow-hidden">
-                        <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="w-8 h-8 rounded-full border border-slate-300 bg-white object-cover" alt="Guest">
-                        <span class="text-slate-700 font-bold text-sm hidden sm:block">Đăng nhập</span>
+                    <div id="loginOption" class="relative cursor-pointer flex items-center gap-2 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-200 transition overflow-hidden h-10">
+                        <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="w-6 h-6 rounded-full border border-slate-300 bg-white object-cover" alt="Guest">
+                        <span class="text-slate-700 font-semibold text-xs hidden sm:block">Đăng nhập</span>
                         <div class="absolute inset-0 z-10 opacity-[0.01] flex items-center justify-center cursor-pointer">
                             <div class="g_id_signin" data-type="standard" data-size="large" data-theme="outline" data-text="sign_in_with" data-shape="rectangular" data-logo_alignment="left"></div>
                         </div>
                     </div>
-                    <div id="userProfileBtn" class="hidden relative cursor-pointer flex items-center gap-2.5 px-3 py-1.5 bg-white/80 hover:bg-white backdrop-blur-md rounded-xl border border-white/40 transition" onclick="document.getElementById('userDropdown').classList.toggle('hidden')">
-                        <img id="userAvatar" src="" class="w-8 h-8 rounded-full border border-slate-300 bg-white object-cover" alt="Avatar">
-                        <span id="userNameDisplay" class="text-slate-700 font-bold text-sm hidden sm:block"></span>
-                        <i class="fa-solid fa-caret-down text-slate-500 ml-1 text-xs"></i>
-                        <div id="userDropdown" class="hidden absolute right-0 top-full mt-2 w-48 bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden z-50">
-                            <button onclick="handleLogout()" class="w-full flex items-center gap-3 px-4 py-3.5 text-left text-rose-600 hover:bg-rose-50 text-sm font-bold transition">
-                                <i class="fa-solid fa-arrow-right-from-bracket"></i> Đăng xuất
+                    <div id="userProfileBtn" class="hidden relative cursor-pointer flex items-center gap-2 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-200 transition h-10" onclick="document.getElementById('userDropdown').classList.toggle('hidden')">
+                        <img id="userAvatar" src="" class="w-6 h-6 rounded-full border border-slate-300 bg-white object-cover" alt="Avatar">
+                        <span id="userNameDisplay" class="text-slate-700 font-semibold text-xs hidden sm:block max-w-[120px] truncate"></span>
+                        <i class="fa-solid fa-caret-down text-slate-500 text-xs" aria-hidden="true"></i>
+                        <div id="userDropdown" class="hidden absolute right-0 top-full mt-2 w-48 bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden z-50">
+                            <button type="button" onclick="handleLogout()" class="w-full flex items-center gap-2.5 px-4 py-3 text-left text-rose-600 hover:bg-rose-50 text-xs font-semibold transition">
+                                <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Đăng xuất
                             </button>
                         </div>
                     </div>
@@ -170,39 +259,44 @@
             </div>
         </header>
 
-        <main class="flex-1 overflow-y-auto p-4 md:p-6 bg-transparent relative z-0">
-            <div class="w-full mx-auto 2xl:max-w-[1600px] space-y-6">
-                <!-- KHUNG ĐĂNG KÍ MƯỢN THIẾT BỊ TRONG SUỐT (Đã fix z-index) -->
-                <section class="relative z-50 bg-white/80 backdrop-blur-md rounded-2xl shadow-xl border border-white/50 p-5 sm:p-6 space-y-5 w-full">
-                    <div class="flex items-center justify-between border-b border-slate-200/60 pb-3">
-                        <div class="flex items-center gap-2">
-                            <i class="fa-solid fa-hand-holding-hand text-indigo-600 text-xl"></i>
-                            <h2 class="text-lg font-bold text-slate-800">Đăng Ký Mượn Thiết Bị</h2>
+        <main class="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-50 relative z-0 custom-scrollbar">
+            <div class="w-full mx-auto 2xl:max-w-[1600px] space-y-5">
+                <!-- KHUNG ĐĂNG KÍ MƯỢN THIẾT BỊ -->
+                <section class="relative z-40 bg-white rounded-xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-5 w-full">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center">
+                                <i class="fa-solid fa-hand-holding-hand text-base" aria-hidden="true"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base font-bold text-slate-900">Đăng Ký Mượn Thiết Bị</h2>
+                                <p class="text-xs text-slate-500">Chọn thiết bị và xác nhận thông tin người mượn.</p>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-4 gap-5 items-start">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
                         <div>
-                            <div class="h-5 mb-1.5 flex items-center"><label class="text-xs font-bold text-slate-700">Tên Người Mượn <span class="text-red-500">*</span></label></div>
-                            <input type="text" id="borrowerNameInput" placeholder="VD: Tuan - Dev..." class="w-full h-[42px] bg-white/90 border border-slate-300 text-slate-800 font-bold text-xs rounded-lg px-3 focus:ring-2 focus:ring-indigo-500 outline-none transition shadow-sm">
-                            <p class="text-[10px] text-slate-600 mt-1.5 italic font-medium"><i class="fa-solid fa-pen mr-1"></i>Sửa thành tên của Dev nếu log hộ</p>
+                            <div class="h-5 mb-1.5 flex items-center"><label for="borrowerNameInput" class="text-xs font-semibold text-slate-700">Tên Người Mượn <span class="text-rose-500">*</span></label></div>
+                            <input type="text" id="borrowerNameInput" placeholder="VD: Tuan - Dev..." class="w-full h-10 bg-slate-50/50 border border-slate-200 text-slate-800 font-semibold text-xs sm:text-sm rounded-lg px-3 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition">
+                            <p class="text-[11px] text-slate-500 mt-1.5"><i class="fa-solid fa-pen mr-1 text-[10px]" aria-hidden="true"></i>Sửa thành tên của Dev nếu log hộ</p>
                         </div>
 
                         <div>
-                            <div class="h-5 mb-1.5 flex items-center"><label class="text-xs font-bold text-slate-700">Phân Loại Device</label></div>
-                            <select id="deviceTypeSelect" onchange="filterDeviceDropdown()" class="w-full h-[42px] bg-white/90 border border-slate-300 text-slate-800 font-medium text-xs rounded-lg px-3 focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer shadow-sm">
+                            <div class="h-5 mb-1.5 flex items-center"><label for="deviceTypeSelect" class="text-xs font-semibold text-slate-700">Phân Loại Device</label></div>
+                            <select id="deviceTypeSelect" onchange="filterDeviceDropdown()" class="w-full h-10 bg-slate-50/50 border border-slate-200 text-slate-800 font-medium text-xs sm:text-sm rounded-lg px-3 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none cursor-pointer transition">
                                 <option value="ALL">-- Tất cả loại --</option>
                             </select>
                         </div>
 
                         <div class="relative w-full">
                             <div class="h-5 mb-1.5 flex justify-between items-center">
-                                <label class="text-xs font-bold text-slate-700">Thiết Bị Mượn <span class="text-red-500">*</span></label>
-                                <button onclick="loadDeviceData(true)" class="text-[11px] font-bold text-indigo-600 hover:underline flex items-center"><i class="fa-solid fa-rotate mr-1"></i>Làm mới</button>
+                                <label for="deviceSearchInput" class="text-xs font-semibold text-slate-700">Thiết Bị Mượn <span class="text-rose-500">*</span></label>
+                                <button type="button" onclick="loadDeviceData(true)" class="text-[11px] font-semibold text-indigo-600 hover:underline flex items-center gap-1"><i class="fa-solid fa-rotate text-[10px]" aria-hidden="true"></i>Làm mới</button>
                             </div>
                             <div class="relative">
-                                <input type="text" id="deviceSearchInput" onfocus="openDeviceDropdown()" oninput="filterDeviceListUI()" autocomplete="off" placeholder="-- Đang tải danh sách... --" class="w-full h-[42px] bg-white/90 border border-slate-300 text-slate-800 font-medium text-xs rounded-lg px-3 pr-8 focus:ring-2 focus:ring-indigo-500 outline-none transition cursor-text shadow-sm">
-                                <i class="fa-solid fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+                                <input type="text" id="deviceSearchInput" onfocus="openDeviceDropdown()" oninput="filterDeviceListUI()" autocomplete="off" placeholder="-- Đang tải danh sách... --" class="w-full h-10 bg-slate-50/50 border border-slate-200 text-slate-800 font-medium text-xs sm:text-sm rounded-lg px-3 pr-8 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition cursor-text">
+                                <i class="fa-solid fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none" aria-hidden="true"></i>
                             </div>
                             <div id="deviceDropdownContainer" class="hidden absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-48 overflow-y-auto custom-scrollbar">
                                 <ul id="deviceListUl" class="text-xs font-medium text-slate-700 py-1 divide-y divide-slate-100"></ul>
@@ -210,40 +304,40 @@
                         </div>
 
                         <div>
-                            <div class="h-5 mb-1.5 flex items-center"><label class="text-xs font-bold text-transparent select-none pointer-events-none hidden md:block">Spacer</label></div>
-                            <button id="btnSubmitBorrow" disabled onclick="submitBorrowDevice()" class="w-full h-[42px] inline-flex items-center justify-center gap-2 px-5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-xs font-bold rounded-lg shadow-sm transition disabled:opacity-70 disabled:cursor-not-allowed">
-                                <i class="fa-solid fa-plus"></i> Xác Nhận Mượn
+                            <div class="h-5 mb-1.5 flex items-center"><label class="text-xs font-semibold text-transparent select-none pointer-events-none hidden md:block">Spacer</label></div>
+                            <button type="button" id="btnSubmitBorrow" disabled onclick="submitBorrowDevice()" class="w-full h-10 inline-flex items-center justify-center gap-2 px-5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <i class="fa-solid fa-plus" aria-hidden="true"></i> Xác Nhận Mượn
                             </button>
                         </div>
                     </div>
                 </section>
 
-                <!-- KHUNG NHẬT KÝ MƯỢN TRẢ TRONG SUỐT -->
-                <section class="bg-white/80 backdrop-blur-md rounded-2xl shadow-xl border border-white/50 overflow-hidden w-full">
-                    <div class="p-4 sm:p-5 border-b border-white/30 flex flex-col justify-between gap-4 bg-white/30 backdrop-blur-sm">
-                        <div class="flex items-center gap-2">
-                            <i class="fa-solid fa-list-check text-indigo-600 text-lg"></i>
-                            <h3 class="text-base font-bold text-slate-800">Nhật Ký Mượn Trả</h3>
-                            <span id="logCountBadge" class="text-xs bg-indigo-100/90 text-indigo-800 font-bold px-2.5 py-0.5 rounded-full ml-1">0 lượt</span>
+                <!-- KHUNG NHẬT KÝ MƯỢN TRẢ -->
+                <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden w-full">
+                    <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col justify-between gap-3.5 bg-slate-50/70">
+                        <div class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-list-check text-indigo-600 text-base" aria-hidden="true"></i>
+                            <h3 class="text-sm sm:text-base font-bold text-slate-800">Nhật Ký Mượn Trả</h3>
+                            <span id="logCountBadge" class="text-xs bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold px-2.5 py-0.5 rounded-full tabular-nums">0 lượt</span>
                         </div>
                         
-                        <div class="flex flex-col md:flex-row justify-between items-center gap-3 bg-white/70 backdrop-blur-md p-3 rounded-xl border border-white/50 shadow-sm w-full">
+                        <div class="flex flex-col md:flex-row justify-between items-center gap-3 w-full">
                             <div class="relative w-full md:w-96">
-                                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                                <input type="text" id="logSearchInput" oninput="handleLogSearch()" placeholder="Tìm Tên, Thiết bị, Thời gian..." class="w-full pl-9 pr-4 py-2 bg-white/90 border border-slate-300 text-slate-700 text-xs font-medium rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none transition shadow-sm">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none" aria-hidden="true"></i>
+                                <input type="text" id="logSearchInput" oninput="handleLogSearch()" placeholder="Tìm Tên, Thiết bị, Thời gian..." aria-label="Tìm Tên, Thiết bị, Thời gian" class="w-full h-9 pl-8 pr-3 bg-white border border-slate-200 text-slate-700 text-xs font-medium rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition">
                             </div>
 
                             <div class="flex flex-wrap md:flex-nowrap items-center gap-2 w-full md:w-auto">
-                                <button onclick="exportDeviceLogsToExcel()" class="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm transition"><i class="fa-solid fa-file-excel"></i> <span class="hidden sm:inline">Xuất Excel</span></button>
-                                <button id="btnFilterUnreturned" onclick="toggleUnreturnedFilter()" class="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white/90 border border-slate-300 hover:border-amber-400 text-slate-700 text-xs font-bold rounded-lg shadow-sm transition"><i class="fa-solid fa-filter text-amber-500"></i> <span id="filterUnreturnedText">Chỉ xem Chưa Trả</span></button>
-                                <button onclick="loadDeviceData(true)" class="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-bold rounded-lg transition shadow-sm" title="Làm mới dữ liệu nhật ký"><i class="fa-solid fa-rotate"></i> <span class="sm:hidden">Làm Mới</span></button>
+                                <button type="button" onclick="exportDeviceLogsToExcel()" class="flex-1 md:flex-none h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> <span class="hidden sm:inline">Xuất Excel</span></button>
+                                <button type="button" id="btnFilterUnreturned" onclick="toggleUnreturnedFilter()" class="flex-1 md:flex-none h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-white border border-slate-200 hover:border-amber-400 text-slate-700 text-xs font-semibold rounded-lg transition"><i class="fa-solid fa-filter text-amber-500" aria-hidden="true"></i> <span id="filterUnreturnedText">Chỉ xem Chưa Trả</span></button>
+                                <button type="button" onclick="loadDeviceData(true)" aria-label="Làm mới dữ liệu nhật ký" class="flex-1 md:flex-none h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold rounded-lg transition" title="Làm mới dữ liệu nhật ký"><i class="fa-solid fa-rotate" aria-hidden="true"></i> <span class="sm:hidden">Làm Mới</span></button>
                             </div>
                         </div>
                     </div>
 
-                    <div class="overflow-x-auto min-h-[400px]">
+                    <div class="overflow-x-auto min-h-[400px] custom-scrollbar">
                         <table class="w-full text-xs text-left text-slate-700 min-w-[700px]">
-                            <thead class="text-slate-800 uppercase bg-slate-100/80 backdrop-blur-md sticky top-0 border-b border-white/40 font-bold">
+                            <thead class="text-[11px] text-slate-600 uppercase tracking-wider bg-slate-100 sticky top-0 border-b border-slate-200 font-bold z-10">
                                 <tr>
                                     <th class="px-5 py-3.5">Thời Gian Mượn</th>
                                     <th class="px-5 py-3.5">Tên Người Mượn</th>
@@ -253,21 +347,21 @@
                                     <th class="px-5 py-3.5 text-right">Thao Tác</th>
                                 </tr>
                             </thead>
-                            <tbody id="deviceLogTableBody" class="divide-y divide-slate-200/60 font-medium">
+                            <tbody id="deviceLogTableBody" class="divide-y divide-slate-200 font-medium">
                                 <tr><td colspan="6" class="text-center py-10 text-slate-500 font-medium text-sm">Đang tải dữ liệu mượn thiết bị...</td></tr>
                             </tbody>
                         </table>
                     </div>
 
-                    <!-- Pagination trong suốt -->
-                    <div class="p-4 bg-white/40 backdrop-blur-md border-t border-white/30 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs">
-                        <div class="text-slate-700 font-medium">
-                            Hiển thị <span id="pageRangeText" class="font-bold text-indigo-900">0 - 0</span> / <span id="totalLogsText" class="font-bold text-indigo-900">0</span> lượt
+                    <!-- Pagination -->
+                    <div class="p-4 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs">
+                        <div class="text-slate-600 font-medium tabular-nums">
+                            Hiển thị <span id="pageRangeText" class="font-bold text-slate-900">0 - 0</span> / <span id="totalLogsText" class="font-bold text-slate-900">0</span> lượt
                         </div>
                         <div class="flex items-center gap-2">
-                            <button id="btnPrevPage" onclick="changeDevicePage(-1)" class="px-3 py-1.5 bg-white/80 border border-slate-300 rounded-lg font-bold text-slate-700 hover:bg-white disabled:opacity-40 transition shadow-sm"><i class="fa-solid fa-chevron-left mr-1"></i> Trước</button>
-                            <span class="font-bold text-indigo-800 bg-white/80 border border-indigo-200 px-3 py-1.5 rounded-lg shadow-sm"><span id="currentPageText">1</span> / <span id="totalPagesText">1</span></span>
-                            <button id="btnNextPage" onclick="changeDevicePage(1)" class="px-3 py-1.5 bg-white/80 border border-slate-300 rounded-lg font-bold text-slate-700 hover:bg-white disabled:opacity-40 transition shadow-sm">Sau <i class="fa-solid fa-chevron-right ml-1"></i></button>
+                            <button type="button" id="btnPrevPage" onclick="changeDevicePage(-1)" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 transition"><i class="fa-solid fa-chevron-left mr-1" aria-hidden="true"></i> Trước</button>
+                            <span class="font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-lg tabular-nums"><span id="currentPageText">1</span> / <span id="totalPagesText">1</span></span>
+                            <button type="button" id="btnNextPage" onclick="changeDevicePage(1)" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 transition">Sau <i class="fa-solid fa-chevron-right ml-1" aria-hidden="true"></i></button>
                         </div>
                     </div>
                 </section>
@@ -276,24 +370,39 @@
     </div>
 
     <!-- Modal Loading -->
-    <div id="loadingModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xs overflow-hidden p-8 text-center space-y-4">
-            <div class="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto text-3xl shadow-inner"><i class="fa-solid fa-spinner fa-spin"></i></div>
-            <div><h3 class="text-lg font-bold text-slate-800">Đang tải dữ liệu...</h3><p class="text-xs text-slate-500 mt-1">Đồng bộ Firebase...</p></div>
+    <div id="loadingModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="status" aria-live="polite">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-xs overflow-hidden p-7 text-center space-y-4">
+            <div class="w-14 h-14 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center mx-auto text-2xl border border-indigo-100"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i></div>
+            <div><h3 class="text-base font-bold text-slate-800">Đang tải dữ liệu...</h3><p class="text-xs text-slate-500 mt-1">Đồng bộ Firebase...</p></div>
         </div>
     </div>
 
     <!-- Modal Alert -->
-    <div id="customAlertModal" class="hidden fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden p-8 text-center space-y-4">
-            <div id="customAlertIcon" class="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-4xl shadow-inner"><i class="fa-solid fa-circle-check"></i></div>
-            <h3 class="text-xl font-bold text-slate-800" id="customAlertTitle">Thành công!</h3>
+    <div id="customAlertModal" class="hidden fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="customAlertTitle">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-sm overflow-hidden p-7 text-center space-y-4">
+            <div id="customAlertIcon" class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></div>
+            <h3 class="text-lg font-bold text-slate-800" id="customAlertTitle">Thành công!</h3>
             <p class="text-sm text-slate-600 font-medium" id="customAlertMessage">Đã thực hiện xong thao tác.</p>
-            <button onclick="closeModal('customAlertModal')" class="w-full px-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm mt-2">OK</button>
+            <button type="button" onclick="closeModal('customAlertModal')" class="w-full px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm transition mt-2">OK</button>
         </div>
     </div>
 
     <script>
+        function updatePortalThemeBtn() {
+            const isDark = document.documentElement.classList.contains('dark-mode');
+            const btn = document.getElementById('themeToggleBtn');
+            if (!btn) return;
+            btn.innerHTML = isDark ? '<i class="fa-solid fa-sun text-sm" aria-hidden="true"></i>' : '<i class="fa-solid fa-moon text-sm" aria-hidden="true"></i>';
+            btn.setAttribute('aria-pressed', String(isDark));
+            btn.setAttribute('aria-label', isDark ? 'Bật chế độ sáng' : 'Bật chế độ tối');
+            btn.title = isDark ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối';
+        }
+        function togglePortalDarkMode() {
+            const isDark = document.documentElement.classList.toggle('dark-mode');
+            try { localStorage.setItem('qc_portal_theme', isDark ? 'dark' : 'light'); } catch (e) {}
+            updatePortalThemeBtn();
+        }
+        document.addEventListener('DOMContentLoaded', updatePortalThemeBtn);
         // JS ẨN/HIỆN SIDEBAR MOBILE
         function toggleSidebar() {
             const sidebar = document.getElementById('mainSidebar');
