@@ -66,7 +66,7 @@
       }
       loggedInUser = { name: user.name, email: email, picture: user.picture };
       localStorage.setItem('jira_google_user', JSON.stringify(loggedInUser));
-      updateAuthUI();
+      if (typeof updateAuthUI === 'function') updateAuthUI();
     }
   </script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -1183,9 +1183,9 @@
           actionsHtml = (isCurrent
             ? '<span style="font-size:11px;font-weight:800;color:var(--accent);padding:0 6px;"><i class="fa-solid fa-circle-check"></i> Đang dùng</span>'
             : '<button type="button" class="button-small" style="border-color:var(--accent);color:var(--accent);" data-slot="' + r.key + '" data-url="' + safeUrl + '" data-email="' + safeEmail + '" onclick="selectDetectedGasSlot(this.dataset.slot, this.dataset.url, this.dataset.email)">Dùng tài khoản này</button>') +
-            '<button type="button" class="button-small" onclick="authorizeReportGasPopup(() => afterGasProfileChanged(), { slot: '' + r.key + '' })" title="Cấp lại đủ quyền mở file Sheet con (openById)"><i class="fa-solid fa-key"></i> Cấp lại quyền</button>';
+            '<button type="button" class="button-small" data-slot="' + r.key + '" onclick="authorizeReportGasPopup(() => afterGasProfileChanged(), { slot: this.dataset.slot })" title="Cấp lại đủ quyền mở file Sheet con (openById)"><i class="fa-solid fa-key"></i> Cấp lại quyền</button>';
         } else {
-          actionsHtml = '<button type="button" class="button-small" onclick="authorizeReportGasPopup(() => afterGasProfileChanged(), { slot: '' + r.key + '' })"><i class="fa-solid fa-right-to-bracket"></i> Đăng nhập / Cấp quyền</button>';
+          actionsHtml = '<button type="button" class="button-small" data-slot="' + r.key + '" onclick="authorizeReportGasPopup(() => afterGasProfileChanged(), { slot: this.dataset.slot })"><i class="fa-solid fa-right-to-bracket"></i> Đăng nhập / Cấp quyền</button>';
         }
         return '<div class="gas-slot-item' + (isCurrent ? ' is-current' : '') + '">' +
           '<div class="gas-slot-meta">' +
@@ -1948,8 +1948,16 @@
       }
     }
 
+    function getRecentProjectBaseTitle(item) {
+      const board = String(item?.boardName || '').trim();
+      const preferred = /^\s*\[?\d{3,}\b/.test(board)
+        ? board
+        : (item?.displayName || board || item?.projectName || item?.epicSummary || item?.projectKey || 'Project');
+      return String(preferred).trim();
+    }
+
     function getRecentJiraDisplayTitle(item, nameCounts) {
-      const baseTitle = String(item?.displayName || item?.projectName || item?.epicSummary || item?.projectKey || 'Project').trim();
+      const baseTitle = getRecentProjectBaseTitle(item);
       const needSub = nameCounts && (nameCounts.get(baseTitle.toLowerCase()) || 0) > 1;
       const subLabel = item?.epicSummary && item.epicSummary.toLowerCase() !== baseTitle.toLowerCase()
         ? item.epicSummary
@@ -1970,7 +1978,7 @@
       const nameCounts = new Map();
       const epicCounts = new Map();
       recents.forEach(it => {
-        const base = String(it?.displayName || it?.projectName || it?.epicSummary || it?.projectKey || 'Project').trim().toLowerCase();
+        const base = getRecentProjectBaseTitle(it).toLowerCase();
         nameCounts.set(base, (nameCounts.get(base) || 0) + 1);
         if (it?.epicKey) epicCounts.set(it.epicKey, (epicCounts.get(it.epicKey) || 0) + 1);
       });
