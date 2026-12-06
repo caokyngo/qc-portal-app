@@ -1603,6 +1603,29 @@
       return true;
     }
 
+    const TASK_WORD_STOPWORDS = new Set(['on', 'of', 'and', 'the', 'in']);
+
+    function splitTagWords(text) {
+      return String(text || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    }
+
+    /*
+     * Rule bổ sung cho tag nhiều từ, ví dụ [Logic UI Portrait]:
+     * - Tách tag thành các từ (không phân biệt hoa thường/thứ tự, bỏ từ nối như "in", "on").
+     * - Task khớp khi tên task CHỨA TẤT CẢ các từ của tag.
+     *   Ví dụ [Logic UI Portrait] -> "Logic UI UI Sound Basic in Portrait" (không phải "Logic UI" vì thiếu từ Portrait).
+     * - Ngoại lệ: tag trùng chính xác một tên task thì chỉ lấy task đó (xử lý trong findAffectedTasksForTicket).
+     * - Tag 1 từ giữ nguyên các rule cũ.
+     */
+    function findTasksByMultiWordTag(rawTag, taskNames) {
+      const tagWords = splitTagWords(rawTag).filter(w => !TASK_WORD_STOPWORDS.has(w));
+      if (tagWords.length < 2) return [];
+      return taskNames.filter(taskName => {
+        const taskSet = new Set(splitTagWords(taskName));
+        return tagWords.every(w => taskSet.has(w));
+      });
+    }
+
     function findAffectedTasksForTicket(ticketSummary, taskNames) {
       const rawTags = parseTagsFromSummary(ticketSummary);
       if (!rawTags.length) return [];
@@ -1631,6 +1654,12 @@
         }
       });
       const ticketEnv = extractEnvFlags(envRawParts.join(' '));
+
+      // Tag nhiều từ trùng chính xác một tên task -> chỉ lấy đúng task đó (không mở rộng sang task dài hơn chứa đủ các từ).
+      if (splitTagWords(primaryRawTag).filter(w => !TASK_WORD_STOPWORDS.has(w)).length >= 2) {
+        const exactTasks = taskNames.filter(name => normalizeTaskKey(name) === primaryNorm);
+        if (exactTasks.length) return exactTasks;
+      }
 
       const matchedTasks = new Set();
       taskNames.forEach(taskName => {
@@ -1665,6 +1694,7 @@
           matchedTasks.add(taskName);
         }
       });
+      findTasksByMultiWordTag(primaryRawTag, taskNames).forEach(t => matchedTasks.add(t));
       return Array.from(matchedTasks);
     }
 
