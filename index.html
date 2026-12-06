@@ -1874,38 +1874,105 @@
             document.body.appendChild(script);
         }
 
+        function pingReportGasSilent(timeoutMs = 8000) {
+            // Ping im lặng (JSONP), không đổi UI. Trả về true nếu GAS đã được cấp quyền.
+            return new Promise((resolve) => {
+                const callback = 'reportGasSilent_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+                const url = new URL(appendAuthUser(URL_REPORT_API));
+                url.searchParams.set('action', 'ping');
+                url.searchParams.set('callback', callback);
+                url.searchParams.set('_t', Date.now());
+                const script = document.createElement('script');
+                let settled = false;
+                const finish = (ok) => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timer);
+                    delete window[callback];
+                    if (script.parentNode) script.parentNode.removeChild(script);
+                    resolve(ok);
+                };
+                const timer = setTimeout(() => finish(false), timeoutMs);
+                window[callback] = (data) => finish(Boolean(data && data.success));
+                script.onerror = () => finish(false);
+                script.src = url.toString();
+                document.body.appendChild(script);
+            });
+        }
+
         function authorizeReportGasPopup(onAuthorized) {
             if (!loggedInUser) {
                 showToast('Yêu cầu đăng nhập Google', 'Hãy đăng nhập Google trước khi cấp quyền Sheet/Drive.', true);
                 return;
             }
             const authUrl = appendAuthUser(URL_REPORT_API + (URL_REPORT_API.includes('?') ? '&' : '?') + 'action=authorize');
-            reportGasPopup = window.open(authUrl, '_blank', 'width=520,height=680');
-            if (!reportGasPopup) {
+            const popup = window.open(authUrl, '_blank', 'width=520,height=680');
+            reportGasPopup = popup;
+            if (!popup) {
                 showToast('Cho phép Popup', 'Trình duyệt đang chặn cửa sổ cấp quyền. Hãy cho phép popup rồi bấm lại.', true);
                 return;
             }
             setReportGasAuthUI('checking', 'Đang chờ xác nhận quyền trên cửa sổ Google...');
             if (reportGasPopupTimer) clearInterval(reportGasPopupTimer);
 
+            let finished = false;
+            let pollTimer = null;
+            let pingInFlight = false;
+
+            const closePopup = () => {
+                // Trang chính là bên mở popup nên được phép đóng nó
+                try { if (popup && !popup.closed) popup.close(); } catch (e) {}
+                setTimeout(() => { try { if (popup && !popup.closed) popup.close(); } catch (e) {} }, 400);
+            };
+            const cleanup = () => {
+                window.removeEventListener('message', onMessage);
+                if (reportGasPopupTimer) { clearInterval(reportGasPopupTimer); reportGasPopupTimer = null; }
+                if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+            };
+            const onAuthorizedDone = (user) => {
+                if (finished) return;
+                finished = true;
+                cleanup();
+                closePopup();
+                // Chạy lại check chuẩn để cập nhật UI + kiểm tra lệch tài khoản
+                checkReportGasAuth((ok) => {
+                    if (ok) {
+                        showToast('Cấp quyền thành công', 'Đã kết nối quyền đọc/ghi Google Sheet & Drive cho tài khoản của bạn.');
+                        if (typeof onAuthorized === 'function') onAuthorized();
+                    }
+                });
+            };
+
             const onMessage = (event) => {
                 const senderHost = (() => { try { return new URL(event.origin).hostname; } catch (e) { return ''; } })();
                 if (!['script.google.com', 'script.googleusercontent.com'].includes(senderHost)) return;
                 if (!event.data || event.data.type !== 'report-gas-auth-complete') return;
-                window.removeEventListener('message', onMessage);
-                if (reportGasPopupTimer) { clearInterval(reportGasPopupTimer); reportGasPopupTimer = null; }
-                try { if (reportGasPopup && !reportGasPopup.closed) reportGasPopup.close(); } catch (e) {}
-                setReportGasAuthUI('authorized', event.data.user ? `Đã cấp quyền Sheet/Drive (${event.data.user})` : 'Đã cấp quyền Sheet/Drive');
-                showToast('Cấp quyền thành công', 'Đã kết nối quyền đọc/ghi Google Sheet & Drive cho tài khoản của bạn.');
-                if (typeof onAuthorized === 'function') onAuthorized();
+                onAuthorizedDone(event.data.user || '');
             };
             window.addEventListener('message', onMessage);
 
+            // Cách 1 (chắc chắn nhất): trong lúc popup còn mở, định kỳ ping GAS.
+            // Ping thành công = đã cấp quyền -> tự đóng popup, không phụ thuộc popup tự gửi message.
+            pollTimer = setInterval(async () => {
+                if (finished || pingInFlight) return;
+                if (!popup || popup.closed) return;
+                pingInFlight = true;
+                try {
+                    const ok = await pingReportGasSilent();
+                    if (ok) onAuthorizedDone('');
+                } finally {
+                    pingInFlight = false;
+                }
+            }, 2000);
+
+            // Cách 2: người dùng tự đóng popup -> kiểm tra lại quyền
             reportGasPopupTimer = setInterval(() => {
-                if (reportGasPopup && !reportGasPopup.closed) return;
-                clearInterval(reportGasPopupTimer);
-                reportGasPopupTimer = null;
-                window.removeEventListener('message', onMessage);
+                if (finished) return;
+                let isClosed = false;
+                try { isClosed = !popup || popup.closed; } catch (e) { isClosed = true; }
+                if (!isClosed) return;
+                finished = true;
+                cleanup();
                 checkReportGasAuth((ok) => {
                     if (ok) {
                         showToast('Cấp quyền thành công', 'Đã kết nối quyền đọc/ghi Google Sheet & Drive.');
