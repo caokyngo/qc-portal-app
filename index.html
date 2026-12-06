@@ -182,15 +182,19 @@
             .app-header { grid-template-columns: minmax(0, 1fr) auto; }
             .app-header-center { display: none !important; }
             .app-header-actions { max-width: 55vw; }
-            .app-header-project { max-width: min(34vw, 340px); }
+            .app-header-project { max-width: min(32vw, 300px); }
         }
         @media (max-width: 767px) {
             .app-header { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
-            .app-header-actions { max-width: 48vw; gap: 8px; }
-            .app-header-project { max-width: 48vw; gap: 6px; padding: 6px 8px; }
-            .app-header-project-name { max-width: 100px; }
+            .app-header-actions { max-width: 52vw; gap: 8px; }
+            .app-header-project { max-width: min(44vw, 220px); gap: 6px; padding: 6px 8px; }
+            .app-header-project-name { max-width: 85px; }
             .app-header-change-link { min-width: 36px; padding-left: 8px; padding-right: 8px; }
             .app-header-change-link-label { display: none; }
+        }
+        @media (max-width: 420px) {
+            .app-header-project { max-width: 148px; }
+            .app-header-project-name { max-width: 64px; }
         }
 
         .travel-marquee { width: 100%; max-width: 440px; overflow: hidden; mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent); -webkit-mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent); }
@@ -312,7 +316,7 @@
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans h-screen w-full flex flex-col md:flex-row overflow-hidden relative">
 
-    <div id="toast-container" class="fixed top-5 right-5 z-[100] flex flex-col gap-3 pointer-events-none"></div>
+    <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-[100] flex flex-col gap-3 pointer-events-none"></div>
 
     <div id="sidebarOverlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/60 z-40 hidden md:hidden backdrop-blur-sm transition-opacity opacity-0"></div>
 
@@ -358,7 +362,7 @@
         </nav>
     </aside>
 
-    <div class="flex-1 flex flex-col h-full overflow-hidden bg-slate-50 relative">
+    <div class="flex-1 min-w-0 flex flex-col h-full overflow-hidden bg-slate-50 relative">
         <header class="app-header bg-white text-slate-800 border-b border-slate-200 z-10 px-4 md:px-6 items-center">
             <div class="app-header-title flex items-center gap-2.5 min-w-0">
                 <button type="button" onclick="toggleSidebar()" aria-label="Mở menu điều hướng" class="md:hidden w-10 h-10 inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
@@ -1310,7 +1314,7 @@
             if (!container) return;
 
             const toast = document.createElement('div');
-            toast.className = `toast-enter flex items-start gap-3 p-4 bg-white rounded-xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] border-l-4 ${isError ? 'border-rose-500' : 'border-emerald-500'} pointer-events-auto min-w-[300px] max-w-sm`;
+            toast.className = `toast-enter flex items-start gap-3 p-4 bg-white rounded-xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] border-l-4 ${isError ? 'border-rose-500' : 'border-emerald-500'} pointer-events-auto w-full sm:w-auto sm:min-w-[300px] max-w-sm`;
             
             const iconHtml = isError 
                 ? '<div class="mt-0.5 text-rose-500 bg-rose-100 rounded-full w-6 h-6 flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-triangle-exclamation text-xs"></i></div>'
@@ -1874,105 +1878,38 @@
             document.body.appendChild(script);
         }
 
-        function pingReportGasSilent(timeoutMs = 8000) {
-            // Ping im lặng (JSONP), không đổi UI. Trả về true nếu GAS đã được cấp quyền.
-            return new Promise((resolve) => {
-                const callback = 'reportGasSilent_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
-                const url = new URL(appendAuthUser(URL_REPORT_API));
-                url.searchParams.set('action', 'ping');
-                url.searchParams.set('callback', callback);
-                url.searchParams.set('_t', Date.now());
-                const script = document.createElement('script');
-                let settled = false;
-                const finish = (ok) => {
-                    if (settled) return;
-                    settled = true;
-                    clearTimeout(timer);
-                    delete window[callback];
-                    if (script.parentNode) script.parentNode.removeChild(script);
-                    resolve(ok);
-                };
-                const timer = setTimeout(() => finish(false), timeoutMs);
-                window[callback] = (data) => finish(Boolean(data && data.success));
-                script.onerror = () => finish(false);
-                script.src = url.toString();
-                document.body.appendChild(script);
-            });
-        }
-
         function authorizeReportGasPopup(onAuthorized) {
             if (!loggedInUser) {
                 showToast('Yêu cầu đăng nhập Google', 'Hãy đăng nhập Google trước khi cấp quyền Sheet/Drive.', true);
                 return;
             }
             const authUrl = appendAuthUser(URL_REPORT_API + (URL_REPORT_API.includes('?') ? '&' : '?') + 'action=authorize');
-            const popup = window.open(authUrl, '_blank', 'width=520,height=680');
-            reportGasPopup = popup;
-            if (!popup) {
+            reportGasPopup = window.open(authUrl, '_blank', 'width=520,height=680');
+            if (!reportGasPopup) {
                 showToast('Cho phép Popup', 'Trình duyệt đang chặn cửa sổ cấp quyền. Hãy cho phép popup rồi bấm lại.', true);
                 return;
             }
             setReportGasAuthUI('checking', 'Đang chờ xác nhận quyền trên cửa sổ Google...');
             if (reportGasPopupTimer) clearInterval(reportGasPopupTimer);
 
-            let finished = false;
-            let pollTimer = null;
-            let pingInFlight = false;
-
-            const closePopup = () => {
-                // Trang chính là bên mở popup nên được phép đóng nó
-                try { if (popup && !popup.closed) popup.close(); } catch (e) {}
-                setTimeout(() => { try { if (popup && !popup.closed) popup.close(); } catch (e) {} }, 400);
-            };
-            const cleanup = () => {
-                window.removeEventListener('message', onMessage);
-                if (reportGasPopupTimer) { clearInterval(reportGasPopupTimer); reportGasPopupTimer = null; }
-                if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-            };
-            const onAuthorizedDone = (user) => {
-                if (finished) return;
-                finished = true;
-                cleanup();
-                closePopup();
-                // Chạy lại check chuẩn để cập nhật UI + kiểm tra lệch tài khoản
-                checkReportGasAuth((ok) => {
-                    if (ok) {
-                        showToast('Cấp quyền thành công', 'Đã kết nối quyền đọc/ghi Google Sheet & Drive cho tài khoản của bạn.');
-                        if (typeof onAuthorized === 'function') onAuthorized();
-                    }
-                });
-            };
-
             const onMessage = (event) => {
                 const senderHost = (() => { try { return new URL(event.origin).hostname; } catch (e) { return ''; } })();
                 if (!['script.google.com', 'script.googleusercontent.com'].includes(senderHost)) return;
                 if (!event.data || event.data.type !== 'report-gas-auth-complete') return;
-                onAuthorizedDone(event.data.user || '');
+                window.removeEventListener('message', onMessage);
+                if (reportGasPopupTimer) { clearInterval(reportGasPopupTimer); reportGasPopupTimer = null; }
+                try { if (reportGasPopup && !reportGasPopup.closed) reportGasPopup.close(); } catch (e) {}
+                setReportGasAuthUI('authorized', event.data.user ? `Đã cấp quyền Sheet/Drive (${event.data.user})` : 'Đã cấp quyền Sheet/Drive');
+                showToast('Cấp quyền thành công', 'Đã kết nối quyền đọc/ghi Google Sheet & Drive cho tài khoản của bạn.');
+                if (typeof onAuthorized === 'function') onAuthorized();
             };
             window.addEventListener('message', onMessage);
 
-            // Cách 1 (chắc chắn nhất): trong lúc popup còn mở, định kỳ ping GAS.
-            // Ping thành công = đã cấp quyền -> tự đóng popup, không phụ thuộc popup tự gửi message.
-            pollTimer = setInterval(async () => {
-                if (finished || pingInFlight) return;
-                if (!popup || popup.closed) return;
-                pingInFlight = true;
-                try {
-                    const ok = await pingReportGasSilent();
-                    if (ok) onAuthorizedDone('');
-                } finally {
-                    pingInFlight = false;
-                }
-            }, 2000);
-
-            // Cách 2: người dùng tự đóng popup -> kiểm tra lại quyền
             reportGasPopupTimer = setInterval(() => {
-                if (finished) return;
-                let isClosed = false;
-                try { isClosed = !popup || popup.closed; } catch (e) { isClosed = true; }
-                if (!isClosed) return;
-                finished = true;
-                cleanup();
+                if (reportGasPopup && !reportGasPopup.closed) return;
+                clearInterval(reportGasPopupTimer);
+                reportGasPopupTimer = null;
+                window.removeEventListener('message', onMessage);
                 checkReportGasAuth((ok) => {
                     if (ok) {
                         showToast('Cấp quyền thành công', 'Đã kết nối quyền đọc/ghi Google Sheet & Drive.');
