@@ -118,23 +118,6 @@
     .folder-access-bar.is-ok { border-color:#a7f3d0; background:#ecfdf5; color:#065f46; }
     .folder-access-bar.is-warn { border-color:#fecaca; background:#fef2f2; color:#991b1b; }
     .folder-access-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
-    .gas-profile-backdrop { position:fixed; inset:0; z-index:140; display:none; place-items:center; padding:16px; background:#0f172a99; backdrop-filter:blur(3px); }
-    .gas-profile-backdrop.show { display:grid; }
-    .gas-profile-modal { width:min(580px,100%); max-height:90vh; display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--line); border-radius:18px; background:var(--surface); color:var(--text); box-shadow:0 25px 80px #0f172a50; }
-    .gas-profile-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:16px 20px; border-bottom:1px solid var(--line); }
-    .gas-profile-head h2 { margin:0; font-size:16px; }
-    .gas-profile-head p { margin:4px 0 0; color:var(--muted); font-size:12px; line-height:1.45; }
-    .gas-profile-body { overflow-y:auto; padding:16px 20px; display:grid; gap:14px; }
-    .gas-profile-summary { display:grid; gap:7px; padding:12px 14px; border:1px solid var(--line); border-radius:12px; background:var(--soft); font-size:12px; }
-    .gas-profile-summary-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; }
-    .gas-slot-list { display:grid; gap:8px; }
-    .gas-slot-item { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border:1px solid var(--line); border-radius:11px; background:var(--surface); font-size:12px; }
-    .gas-slot-item.is-current { border-color:var(--accent); background:var(--accent-light); }
-    .gas-slot-meta { min-width:0; display:grid; gap:2px; }
-    .gas-slot-meta strong { font-size:12px; overflow-wrap:anywhere; }
-    .gas-slot-meta span { color:var(--muted); font-size:11px; overflow-wrap:anywhere; }
-    .gas-slot-actions { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-    .gas-profile-tip { padding:10px 12px; border:1px dashed var(--line); border-radius:11px; background:var(--soft); color:var(--muted); font-size:11.5px; line-height:1.5; }
     html.dark-mode .gas-auth-badge.is-ready { border-color:#065f46; background:#064e3b66; color:#6ee7b7; }
     html.dark-mode .gas-auth-badge.is-needed { border-color:#78350f; background:#451a0366; color:#fcd34d; }
     html.dark-mode .gas-auth-btn { border-color:#92400e; background:#78350f; color:#fef3c7; }
@@ -517,13 +500,12 @@
     </a>
     <div class="top-actions">
       <div class="gas-auth-wrap">
-        <button type="button" id="reportGasAuthBadge" class="gas-auth-badge" onclick="openGasProfileModal()" title="Bấm để xem hoặc đổi tài khoản Google kết nối Sheet &amp; Drive">
+        <div id="reportGasAuthBadge" class="gas-auth-badge" style="cursor:default;" title="Tài khoản Google trình duyệt đang dùng để đọc/ghi Sheet &amp; Drive">
           <span class="gas-auth-dot" aria-hidden="true"></span>
           <span id="reportGasAuthLabel" class="gas-auth-badge-text">Chưa đăng nhập</span>
-          <i class="fa-solid fa-chevron-down" style="font-size:9px;opacity:.7;" aria-hidden="true"></i>
-        </button>
-        <button type="button" id="btnAuthorizeReportGas" class="gas-auth-btn" hidden onclick="openGasProfileModal()">
-          <i class="fa-solid fa-user-gear" aria-hidden="true"></i><span id="btnAuthorizeReportGasText">Chọn Profile / Cấp quyền</span>
+        </div>
+        <button type="button" id="btnAuthorizeReportGas" class="gas-auth-btn" hidden onclick="authorizeReportGasPopup(() => afterGasAuthChanged())">
+          <i class="fa-solid fa-key" aria-hidden="true"></i><span id="btnAuthorizeReportGasText">Cấp quyền Sheet/Drive</span>
         </button>
       </div>
       <button type="button" id="themeToggle" class="button button-icon" aria-label="Chuyển chế độ màu" title="Chuyển chế độ màu" onclick="toggleTheme()"><i class="fa-solid fa-moon"></i></button>
@@ -607,11 +589,8 @@
       </header>
       <div class="config-modal-body">
         <div class="gas-auth-inline-box" style="margin-top:12px;" data-gas-auth-alert hidden>
-          <span data-gas-auth-alert-text><i class="fa-solid fa-triangle-exclamation"></i> Tài khoản hiện tại chưa cấp đủ quyền Google Sheet &amp; Drive (hoặc đang chọn nhầm Profile trình duyệt).</span>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;">
-            <button type="button" class="gas-auth-btn" onclick="authorizeReportGasPopup(() => { if (document.getElementById('configSheetName').value.trim()) loadExistingConfig(); }, { useAccountChooser: true })"><i class="fa-solid fa-key"></i> Chọn tài khoản &amp; Cấp quyền</button>
-            <button type="button" class="button button-secondary" style="min-height:34px;height:34px;padding:0 10px;font-size:11.5px;" onclick="openGasProfileModal()"><i class="fa-solid fa-users-gear"></i> Đổi phiên (u/0, u/1…)</button>
-          </div>
+          <span><i class="fa-solid fa-triangle-exclamation"></i> Tài khoản Google trên trình duyệt chưa cấp đủ quyền Google Sheet &amp; Drive.</span>
+          <button type="button" class="gas-auth-btn" onclick="authorizeReportGasPopup(() => { if (document.getElementById('configSheetName').value.trim()) loadExistingConfig(); })"><i class="fa-solid fa-key"></i> Cấp quyền Sheet/Drive</button>
         </div>
         <section class="panel lookup-panel" aria-labelledby="configLookupTitle">
           <h2 id="configLookupTitle">Tải cấu hình từ Google Sheet</h2>
@@ -725,132 +704,32 @@
       <div class="progress-meta"><span id="refreshProgressCount">0 / 0 task</span><span id="refreshProgressPercent">0%</span></div>
       <div id="refreshProgressCurrent" class="progress-feed" role="log" aria-live="polite" aria-relevant="additions text"></div>
       <div class="progress-actions" style="gap:8px;">
-        <button type="button" id="retryAuthRefreshButton" class="button button-primary" hidden onclick="closeRefreshProgress(); openGasProfileModal();"><i class="fa-solid fa-user-gear"></i> Đổi tài khoản / Cấp lại quyền</button>
+        <button type="button" id="retryAuthRefreshButton" class="button button-primary" hidden onclick="closeRefreshProgress(); authorizeReportGasPopup(() => afterGasAuthChanged());"><i class="fa-solid fa-key"></i> Cấp lại quyền</button>
         <button type="button" id="closeRefreshProgressButton" class="button button-secondary" onclick="closeRefreshProgress()" disabled>Đang xử lý…</button>
-      </div>
-    </section>
-  </div>
-
-  <div id="gasProfileModal" class="gas-profile-backdrop" role="presentation" onclick="if (event.target.id === 'gasProfileModal') closeGasProfileModal()">
-    <section class="gas-profile-modal" role="dialog" aria-modal="true" aria-labelledby="gasProfileModalTitle">
-      <header class="gas-profile-head">
-        <div>
-          <h2 id="gasProfileModalTitle"><i class="fa-solid fa-user-shield" style="color:var(--accent);margin-right:6px;"></i>Tài khoản Google kết nối Sheet &amp; Drive</h2>
-          <p>Kiểm tra trình duyệt đang dùng tài khoản nào để mở Folder Test Case và chuyển sang tài khoản có quyền nếu cần.</p>
-        </div>
-        <button type="button" class="button button-icon" aria-label="Đóng" onclick="closeGasProfileModal()"><i class="fa-solid fa-xmark"></i></button>
-      </header>
-      <div class="gas-profile-body">
-        <div class="gas-profile-summary">
-          <div class="gas-profile-summary-row">
-            <span style="color:var(--muted);">Đăng nhập QC Portal:</span>
-            <strong id="gasModalPortalUser">—</strong>
-          </div>
-          <div class="gas-profile-summary-row">
-            <span style="color:var(--muted);">Đang chạy Sheet/Drive (Apps Script):</span>
-            <strong id="gasModalActiveUser" style="color:var(--accent);">Đang kiểm tra…</strong>
-          </div>
-          <div class="gas-profile-summary-row" id="gasModalFolderRow" hidden>
-            <span style="color:var(--muted);">Quyền trên Folder của sheet đang mở:</span>
-            <strong id="gasModalFolderStatus">—</strong>
-          </div>
-        </div>
-
-        <div style="display:flex;flex-wrap:wrap;gap:8px;">
-          <button type="button" class="button button-primary" style="flex:1 1 220px;" onclick="authorizeReportGasPopup(() => afterGasProfileChanged(), { useAccountChooser: true })">
-            <i class="fa-brands fa-google"></i> Chọn tài khoản &amp; Cấp đủ quyền
-          </button>
-          <button type="button" class="button button-secondary" onclick="authorizeReportGasPopup(() => afterGasProfileChanged(), { useAccountChooser: false })" title="Mở màn hình cấp lại quyền SpreadsheetApp &amp; Drive cho phiên hiện tại">
-            <i class="fa-solid fa-key"></i> Cấp lại quyền phiên này
-          </button>
-        </div>
-
-        <div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-            <strong style="font-size:12px;">Các phiên Google trong cửa sổ trình duyệt này</strong>
-            <button type="button" class="link-button" style="padding:4px 8px;font-size:11px;" onclick="scanAndRenderGasSlots()"><i class="fa-solid fa-rotate"></i> Quét lại phiên</button>
-          </div>
-          <div id="gasSlotList" class="gas-slot-list"></div>
-        </div>
-
-        <div class="gas-profile-tip">
-          <div><i class="fa-solid fa-circle-info" style="color:var(--accent);"></i> <strong>Lưu ý khi dùng 2 Chrome Profile (2 cửa sổ tách biệt):</strong> Nếu tài khoản có quyền truy cập Folder nằm ở một <em>cửa sổ Profile Chrome khác</em>, cookie giữa 2 cửa sổ hoàn toàn độc lập — hãy copy link bên dưới và dán sang cửa sổ Chrome có quyền.</div>
-          <div style="margin-top:8px;display:flex;justify-content:flex-end;">
-            <button type="button" class="button-small" onclick="copyCurrentPageLinkForOtherProfile()"><i class="fa-regular fa-copy"></i> Copy link mở sang cửa sổ Profile khác</button>
-          </div>
-        </div>
       </div>
     </section>
   </div>
 
   <script>
     const PROGRESS_API_URL = 'https://script.google.com/a/macros/enotion.io/s/AKfycbzynUh65kMWVtwRdYdg8x35-6LViA_JwMPrWhEoMdDXFDP7tpcheilYrReQSIrQ6zAtIQ/exec';
-    const GAS_PROFILE_STORAGE_PREFIX = 'qc_gas_profile_slot_v1:';
-    const GAS_DEPLOYMENT_ID = (PROGRESS_API_URL.match(/\/s\/([a-zA-Z0-9_-]+)\/exec/) || [])[1] || '';
-
     let folderUrlDraft = '';
     let reportGasAuthorized = false;
+    let reportGasAccountMismatch = false;
     let reportGasAuthChecking = false;
+    let reportGasAuthPendingCallbacks = [];
     let reportGasPopup = null;
     let reportGasPopupTimer = null;
     let activeGasUserEmail = '';
-    let activeGasSlot = 'default';
-    let activeGasResolvedUrl = PROGRESS_API_URL;
-    let manualGasSlotOverride = false;
-    let currentFolderAccessInfo = null; // { ok: boolean, message: string }
+    let lastGasMismatchToastKey = '';
 
-    function getGasSlotStorageKey() {
-      const portalEmail = String((loggedInUser && loggedInUser.email) || '').trim().toLowerCase();
-      return GAS_PROFILE_STORAGE_PREFIX + (portalEmail || 'anon');
-    }
-
-    function getCandidateUrlsForSlot(slot) {
-      if (!GAS_DEPLOYMENT_ID || slot === 'default') return [PROGRESS_API_URL];
-      const m = String(slot || '').match(/^u([0-4])$/);
-      if (!m) return [PROGRESS_API_URL];
-      const idx = m[1];
-      return [
-        'https://script.google.com/macros/u/' + idx + '/s/' + GAS_DEPLOYMENT_ID + '/exec',
-        'https://script.google.com/a/macros/enotion.io/u/' + idx + '/s/' + GAS_DEPLOYMENT_ID + '/exec'
-      ];
-    }
-
-    function loadSavedGasSlotPreference() {
-      activeGasSlot = 'default';
-      activeGasResolvedUrl = PROGRESS_API_URL;
-      manualGasSlotOverride = false;
-      try {
-        const raw = JSON.parse(localStorage.getItem(getGasSlotStorageKey()) || 'null');
-        if (raw && raw.slot) {
-          activeGasSlot = String(raw.slot);
-          activeGasResolvedUrl = raw.url || getCandidateUrlsForSlot(activeGasSlot)[0] || PROGRESS_API_URL;
-          manualGasSlotOverride = Boolean(raw.manual);
-        }
-      } catch (e) {}
-    }
-
-    function saveGasSlotPreference(slot, resolvedUrl, isManual = false) {
-      activeGasSlot = slot || 'default';
-      activeGasResolvedUrl = resolvedUrl || getCandidateUrlsForSlot(activeGasSlot)[0] || PROGRESS_API_URL;
-      manualGasSlotOverride = Boolean(isManual);
-      try {
-        localStorage.setItem(getGasSlotStorageKey(), JSON.stringify({
-          slot: activeGasSlot,
-          url: activeGasResolvedUrl,
-          manual: manualGasSlotOverride,
-          updatedAt: Date.now()
-        }));
-      } catch (e) {}
-    }
-
-    function getActiveReportGasUrl() {
-      return activeGasResolvedUrl || PROGRESS_API_URL;
-    }
-
-    function formatSlotShortLabel(slot) {
-      if (!slot || slot === 'default') return 'Mặc định';
-      return slot.replace(/^u(\d)$/, 'u/$1');
-    }
+    /*
+     * LOGIC QUYỀN TRUY CẬP FOLDER:
+     * Apps Script chạy ở chế độ "Execute as: User accessing the web app", nên Folder/Sheet được mở bằng
+     * tài khoản Google ĐANG ĐĂNG NHẬP TRONG TRÌNH DUYỆT (cookie google.com của profile trình duyệt hiện tại),
+     * KHÔNG phải email đăng nhập vào QC Portal (Google Sign-In của portal chỉ dùng để nhận diện người dùng).
+     * Vì vậy ta ping Apps Script để lấy email thực sự đang chạy và so sánh với email đăng nhập portal.
+     */
+    function getActiveReportGasUrl() { return PROGRESS_API_URL; }
 
     function pingGasUrlOnce(targetUrl, timeoutMs = 8000) {
       return new Promise(resolve => {
@@ -877,36 +756,26 @@
       });
     }
 
-    async function probeGasSlot(slot) {
-      const candidates = getCandidateUrlsForSlot(slot);
-      for (const candidate of candidates) {
-        const res = await pingGasUrlOnce(candidate, 7500);
-        if (res.ok) return { slot, ok: true, email: res.email, url: res.url };
-      }
-      return { slot, ok: false, email: '', url: candidates[0] || PROGRESS_API_URL };
-    }
-
     function setReportGasAuthUI(state, detail = '') {
       reportGasAuthorized = (state === 'authorized');
+      reportGasAccountMismatch = (state === 'mismatch');
       const badge = document.getElementById('reportGasAuthBadge');
       const label = document.getElementById('reportGasAuthLabel');
       const btn = document.getElementById('btnAuthorizeReportGas');
-      const btnText = document.getElementById('btnAuthorizeReportGasText');
       const inlineAlerts = document.querySelectorAll('[data-gas-auth-alert]');
 
       if (badge) {
-        badge.title = detail || 'Bấm để xem hoặc đổi tài khoản Google kết nối Sheet & Drive';
+        badge.title = detail || 'Tài khoản Google trình duyệt đang dùng để đọc/ghi Sheet & Drive';
         badge.classList.remove('is-ready', 'is-checking', 'is-needed');
       }
-      const slotSuffix = activeGasSlot && activeGasSlot !== 'default' ? (' (' + formatSlotShortLabel(activeGasSlot) + ')') : '';
       if (state === 'authorized') {
         badge?.classList.add('is-ready');
-        if (label) label.textContent = activeGasUserEmail ? ('Profile: ' + activeGasUserEmail + slotSuffix) : 'Sheet/Drive Ready';
+        if (label) label.textContent = activeGasUserEmail ? ('Tài khoản: ' + activeGasUserEmail) : 'Sheet/Drive Ready';
         if (btn) btn.hidden = true;
         inlineAlerts.forEach(el => { el.hidden = true; });
       } else if (state === 'checking') {
         badge?.classList.add('is-checking');
-        if (label) label.textContent = 'Đang kiểm tra profile…';
+        if (label) label.textContent = 'Đang kiểm tra tài khoản…';
         if (btn) btn.hidden = true;
       } else if (state === 'logged_out') {
         if (label) label.textContent = 'Chưa đăng nhập';
@@ -914,18 +783,15 @@
         inlineAlerts.forEach(el => { el.hidden = true; });
       } else if (state === 'mismatch') {
         badge?.classList.add('is-needed');
-        if (label) label.textContent = 'Đang nhận: ' + (activeGasUserEmail || 'khác') + slotSuffix;
-        if (btn) btn.hidden = false;
-        if (btnText) btnText.textContent = 'Đổi Profile';
-        inlineAlerts.forEach(el => { el.hidden = false; });
+        if (label) label.textContent = 'Lệch tài khoản: ' + (activeGasUserEmail || 'khác');
+        if (btn) btn.hidden = true;
+        inlineAlerts.forEach(el => { el.hidden = true; });
       } else {
         badge?.classList.add('is-needed');
-        if (label) label.textContent = activeGasUserEmail ? ('Thiếu quyền: ' + activeGasUserEmail) : 'Cần cấp quyền / Đổi Profile';
+        if (label) label.textContent = 'Chưa cấp quyền Sheet/Drive';
         if (btn) btn.hidden = false;
-        if (btnText) btnText.textContent = 'Chọn Profile / Cấp quyền';
         inlineAlerts.forEach(el => { el.hidden = false; });
       }
-      syncGasModalHeaderSummary();
     }
 
     function isGasPermissionErrorText(rawMessage) {
@@ -938,15 +804,27 @@
       return /No item with the given ID could be found|you do not have permission to access it|Access denied/i.test(msg);
     }
 
+    function getPortalEmail() { return String(loggedInUser?.email || '').trim().toLowerCase(); }
+
+    function buildAccountMismatchMessage(browserEmail) {
+      return 'Tài khoản Google trên trình duyệt (' + (browserEmail || 'khác') + ') khác tài khoản đăng nhập QC Portal (' + (getPortalEmail() || '—') + '). Hãy chuyển tài khoản ' + (getPortalEmail() || 'portal') + ' thành tài khoản đang dùng trên Google (hoặc đăng nhập portal bằng đúng tài khoản có quyền), rồi tải lại trang.';
+    }
+
+    function getAccountMismatchNote() {
+      const portalEmail = String(loggedInUser?.email || '').trim();
+      if (!reportGasAccountMismatch || !portalEmail) return '';
+      return ' Lưu ý: tài khoản này khác tài khoản đăng nhập QC Portal (' + portalEmail + ').';
+    }
+
     function formatGasErrorMessage(rawMessage) {
       const msg = String(rawMessage || '').trim();
       const who = activeGasUserEmail || loggedInUser?.email || 'hiện tại';
       if (isGasFolderAccessErrorText(msg)) {
-        return 'Profile Google đang chạy Apps Script (' + who + ') không có quyền truy cập Folder Test Case (hoặc file Sheet Report). Hãy bấm vào nút Profile ở góc trên để đổi sang tài khoản có quyền.';
+        return 'Tài khoản Google đang chạy Apps Script (' + who + ') không có quyền truy cập Folder Test Case (hoặc file Sheet Report). Vui lòng kiểm tra lại tài khoản Google đang đăng nhập trên trình duyệt.' + getAccountMismatchNote();
       }
       if (isGasPermissionErrorText(msg)) {
-        setReportGasAuthUI('unauthorized', 'Profile ' + who + ' chưa cấp đủ quyền mở file Google Sheets. Bấm để cấp lại quyền hoặc đổi tài khoản.');
-        return 'Profile Google đang nhận (' + who + ') chưa cấp đủ quyền đọc file Google Sheets con (openById). Hãy bấm "Chọn Profile / Cấp quyền" rồi nhấn Allow.';
+        setReportGasAuthUI('unauthorized', 'Tài khoản ' + who + ' chưa cấp đủ quyền mở file Google Sheets. Bấm "Cấp quyền Sheet/Drive".');
+        return 'Tài khoản Google (' + who + ') chưa cấp đủ quyền đọc file Google Sheets con (openById). Hãy bấm "Cấp quyền Sheet/Drive" rồi nhấn Allow.';
       }
       return msg || 'Apps Script trả dữ liệu không hợp lệ.';
     }
@@ -958,120 +836,86 @@
         if (typeof done === 'function') done(false);
         return;
       }
-      if (reportGasAuthChecking) return;
+      if (reportGasAuthChecking) {
+        if (typeof done === 'function') reportGasAuthPendingCallbacks.push(done);
+        return;
+      }
       reportGasAuthChecking = true;
-      loadSavedGasSlotPreference();
-      if (!reportGasAuthorized) setReportGasAuthUI('checking', 'Đang kiểm tra profile Google Sheet & Drive…');
+      if (!reportGasAuthorized) setReportGasAuthUI('checking', 'Đang kiểm tra tài khoản Google Sheet & Drive…');
 
+      let ok = false;
       try {
-        let probe = await probeGasSlot(activeGasSlot);
+        const probe = await pingGasUrlOnce(PROGRESS_API_URL, 8000);
         const portalEmail = String(loggedInUser.email || '').trim().toLowerCase();
-
-        // Nếu slot mặc định bị lỗi hoặc trả về khác tài khoản Portal (và người dùng chưa khóa thủ công), tự dò u/0..u/3
-        if (!manualGasSlotOverride && (!probe.ok || (probe.email && portalEmail && probe.email.toLowerCase() !== portalEmail))) {
-          const slotsToTry = ['u0', 'u1', 'u2', 'u3'].filter(s => s !== activeGasSlot);
-          const results = await Promise.all(slotsToTry.map(s => probeGasSlot(s)));
-          const exactMatch = results.find(r => r.ok && r.email.toLowerCase() === portalEmail);
-          const anyWorking = results.find(r => r.ok);
-          if (exactMatch) {
-            probe = exactMatch;
-            saveGasSlotPreference(exactMatch.slot, exactMatch.url, false);
-          } else if (!probe.ok && anyWorking) {
-            probe = anyWorking;
-            saveGasSlotPreference(anyWorking.slot, anyWorking.url, false);
-          }
-        }
-
-        reportGasAuthChecking = false;
         if (probe.ok) {
+          ok = true;
           activeGasUserEmail = probe.email || '';
-          saveGasSlotPreference(probe.slot, probe.url, manualGasSlotOverride);
-          if (!manualGasSlotOverride && activeGasUserEmail && portalEmail && activeGasUserEmail.toLowerCase() !== portalEmail) {
-            setReportGasAuthUI('mismatch', 'Apps Script đang nhận ' + activeGasUserEmail + ' (khác ' + portalEmail + '). Bấm để chọn lại tài khoản.');
+          if (activeGasUserEmail && portalEmail && activeGasUserEmail.toLowerCase() !== portalEmail) {
+            setReportGasAuthUI('mismatch', buildAccountMismatchMessage(activeGasUserEmail));
+            const key = activeGasUserEmail.toLowerCase() + '|' + portalEmail;
+            if (lastGasMismatchToastKey !== key) {
+              lastGasMismatchToastKey = key;
+              showToast('Lệch tài khoản Google', buildAccountMismatchMessage(activeGasUserEmail), true);
+            }
           } else {
-            setReportGasAuthUI('authorized', 'Đang kết nối Sheet/Drive bằng: ' + (activeGasUserEmail || 'Đã cấp quyền') + ' — Bấm để đổi tài khoản nếu cần');
+            lastGasMismatchToastKey = '';
+            setReportGasAuthUI('authorized', 'Đang kết nối Sheet/Drive bằng: ' + (activeGasUserEmail || 'Đã cấp quyền'));
           }
-          if (typeof done === 'function') done(true);
         } else {
           activeGasUserEmail = '';
-          setReportGasAuthUI('unauthorized', 'Chưa cấp quyền Sheet/Drive hoặc đang chọn nhầm Profile. Bấm để chọn tài khoản.');
-          if (typeof done === 'function') done(false);
+          setReportGasAuthUI('unauthorized', 'Chưa cấp quyền Sheet/Drive. Bấm "Cấp quyền Sheet/Drive".');
         }
       } catch (e) {
-        reportGasAuthChecking = false;
         setReportGasAuthUI('unauthorized', 'Không kiểm tra được quyền Sheet/Drive.');
-        if (typeof done === 'function') done(false);
       }
+      reportGasAuthChecking = false;
+      const callbacks = [done, ...reportGasAuthPendingCallbacks].filter(fn => typeof fn === 'function');
+      reportGasAuthPendingCallbacks = [];
+      callbacks.forEach(fn => { try { fn(ok); } catch (e) { console.error(e); } });
     }
 
-    function buildGasAuthorizeUrl({ slot = null, useAccountChooser = false } = {}) {
-      if (slot && slot !== 'default') {
-        const slotUrl = getCandidateUrlsForSlot(slot)[0];
-        return slotUrl + (slotUrl.includes('?') ? '&' : '?') + 'action=authorize';
-      }
-      if (useAccountChooser && GAS_DEPLOYMENT_ID) {
-        const genericExec = 'https://script.google.com/macros/s/' + GAS_DEPLOYMENT_ID + '/exec?action=authorize';
-        return 'https://accounts.google.com/AccountChooser?continue=' + encodeURIComponent(genericExec);
-      }
-      const base = getActiveReportGasUrl();
-      return base + (base.includes('?') ? '&' : '?') + 'action=authorize';
-    }
-
-    function authorizeReportGasPopup(onAuthorized, options = {}) {
+    function authorizeReportGasPopup(onAuthorized) {
       if (!loggedInUser) {
         showToast('Yêu cầu đăng nhập', 'Hãy đăng nhập Google trước khi cấp quyền Sheet/Drive.', true);
         return;
       }
-      const targetSlot = options.slot || null;
-      const authUrl = buildGasAuthorizeUrl({
-        slot: targetSlot,
-        useAccountChooser: Boolean(options.useAccountChooser)
-      });
-      reportGasPopup = window.open(authUrl, '_blank', 'width=540,height=700');
-      if (!reportGasPopup) {
+      const authUrl = PROGRESS_API_URL + (PROGRESS_API_URL.includes('?') ? '&' : '?') + 'action=authorize';
+      const popup = window.open(authUrl, '_blank', 'width=540,height=700');
+      reportGasPopup = popup;
+      if (!popup) {
         showToast('Cho phép Popup', 'Trình duyệt đang chặn cửa sổ cấp quyền. Hãy cho phép popup rồi bấm lại.', true);
         return;
       }
-      setReportGasAuthUI('checking', 'Đang chờ chọn tài khoản & xác nhận quyền trên cửa sổ Google…');
+      setReportGasAuthUI('checking', 'Đang chờ xác nhận quyền trên cửa sổ Google…');
       if (reportGasPopupTimer) clearInterval(reportGasPopupTimer);
 
-      const handleFinishedAuth = async (authorizedEmail = '') => {
-        const cleanAuthEmail = String(authorizedEmail || '').trim().toLowerCase();
-        if (targetSlot) {
-          const res = await probeGasSlot(targetSlot);
-          if (res.ok) {
-            activeGasUserEmail = res.email;
-            saveGasSlotPreference(targetSlot, res.url, true);
-            setReportGasAuthUI('authorized', 'Đang kết nối Sheet/Drive bằng: ' + res.email);
-            showToast('Đã kết nối tài khoản', 'Đang dùng ' + res.email + ' (' + formatSlotShortLabel(targetSlot) + ') cho Sheet & Drive.');
-            scanAndRenderGasSlots();
-            if (loadedReportConfig) verifySheetFolderAccess(loadedReportConfig.sheetName);
-            if (typeof onAuthorized === 'function') onAuthorized();
-            return;
-          }
-        }
-        if (cleanAuthEmail) {
-          const probes = await Promise.all(['default', 'u0', 'u1', 'u2', 'u3'].map(s => probeGasSlot(s)));
-          const matched = probes.find(p => p.ok && p.email.toLowerCase() === cleanAuthEmail) || probes.find(p => p.ok);
-          if (matched) {
-            activeGasUserEmail = matched.email;
-            saveGasSlotPreference(matched.slot, matched.url, true);
-            setReportGasAuthUI('authorized', 'Đang kết nối Sheet/Drive bằng: ' + matched.email);
-            showToast('Cấp quyền thành công', 'Đang dùng tài khoản ' + matched.email + ' cho Google Sheet & Drive.');
-            scanAndRenderGasSlots();
-            if (loadedReportConfig) verifySheetFolderAccess(loadedReportConfig.sheetName);
-            if (typeof onAuthorized === 'function') onAuthorized();
-            return;
-          }
-        }
+      let finished = false;
+      let pollTimer = null;
+      let pingInFlight = false;
+
+      const cleanup = () => {
+        window.removeEventListener('message', onMessage);
+        if (reportGasPopupTimer) { clearInterval(reportGasPopupTimer); reportGasPopupTimer = null; }
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      };
+      const closePopup = () => {
+        try { if (popup && !popup.closed) popup.close(); } catch (e) {}
+        setTimeout(() => { try { if (popup && !popup.closed) popup.close(); } catch (e) {} }, 400);
+      };
+      const finish = shouldClose => {
+        if (finished) return;
+        finished = true;
+        cleanup();
+        if (shouldClose) closePopup();
         checkReportGasAuth(ok => {
-          scanAndRenderGasSlots();
           if (loadedReportConfig) verifySheetFolderAccess(loadedReportConfig.sheetName);
-          if (ok) {
+          if (ok && !reportGasAccountMismatch) {
             showToast('Cấp quyền thành công', 'Đã kết nối quyền đọc/ghi Google Sheet & Drive (' + (activeGasUserEmail || 'OK') + ').');
             if (typeof onAuthorized === 'function') onAuthorized();
+          } else if (ok) {
+            if (typeof onAuthorized === 'function') onAuthorized();
           } else {
-            showToast('Chưa hoàn tất cấp quyền', 'Hãy đảm bảo bạn đã chọn tài khoản và bấm Allow ở bước cuối.', true);
+            showToast('Chưa hoàn tất cấp quyền', 'Hãy đảm bảo bạn đã bấm Allow ở bước cuối.', true);
           }
         });
       };
@@ -1080,72 +924,36 @@
         const senderHost = (() => { try { return new URL(event.origin).hostname; } catch (e) { return ''; } })();
         if (!['script.google.com', 'script.googleusercontent.com'].includes(senderHost)) return;
         if (!event.data || event.data.type !== 'report-gas-auth-complete') return;
-        window.removeEventListener('message', onMessage);
-        if (reportGasPopupTimer) { clearInterval(reportGasPopupTimer); reportGasPopupTimer = null; }
-        try { if (reportGasPopup && !reportGasPopup.closed) reportGasPopup.close(); } catch (e) {}
-        handleFinishedAuth(event.data.user || '');
+        finish(true);
       };
       window.addEventListener('message', onMessage);
 
+      // Trang Apps Script nằm trong iframe sandbox nên có thể không tự đóng/gửi message được.
+      // Trong lúc popup còn mở, ping định kỳ: ping thành công = đã cấp quyền -> trang chính tự đóng popup.
+      pollTimer = setInterval(async () => {
+        if (finished || pingInFlight) return;
+        let isClosed = false;
+        try { isClosed = !popup || popup.closed; } catch (e) { isClosed = true; }
+        if (isClosed) return;
+        pingInFlight = true;
+        try {
+          const res = await pingGasUrlOnce(PROGRESS_API_URL, 6000);
+          if (res.ok) finish(true);
+        } finally {
+          pingInFlight = false;
+        }
+      }, 2000);
+
       reportGasPopupTimer = setInterval(() => {
-        if (reportGasPopup && !reportGasPopup.closed) return;
-        clearInterval(reportGasPopupTimer);
-        reportGasPopupTimer = null;
-        window.removeEventListener('message', onMessage);
-        handleFinishedAuth('');
+        if (finished) return;
+        let isClosed = false;
+        try { isClosed = !popup || popup.closed; } catch (e) { isClosed = true; }
+        if (!isClosed) return;
+        finish(false);
       }, 700);
     }
 
-    function syncGasModalHeaderSummary() {
-      const portalEl = document.getElementById('gasModalPortalUser');
-      const activeEl = document.getElementById('gasModalActiveUser');
-      const folderRow = document.getElementById('gasModalFolderRow');
-      const folderStatus = document.getElementById('gasModalFolderStatus');
-      if (portalEl) portalEl.textContent = loggedInUser?.email || 'Chưa đăng nhập';
-      if (activeEl) {
-        if (activeGasUserEmail) {
-          activeEl.textContent = activeGasUserEmail + ' (' + formatSlotShortLabel(activeGasSlot) + ')';
-          activeEl.style.color = reportGasAuthorized ? 'var(--green)' : '#d97706';
-        } else {
-          activeEl.textContent = 'Chưa cấp quyền / chưa xác định';
-          activeEl.style.color = '#dc2626';
-        }
-      }
-      if (folderRow && folderStatus) {
-        if (loadedReportConfig && currentFolderAccessInfo) {
-          folderRow.hidden = false;
-          folderStatus.textContent = currentFolderAccessInfo.shortText || '—';
-          folderStatus.style.color = currentFolderAccessInfo.ok ? 'var(--green)' : '#dc2626';
-        } else {
-          folderRow.hidden = true;
-        }
-      }
-    }
-
-    function openGasProfileModal() {
-      if (!loggedInUser) {
-        showToast('Yêu cầu đăng nhập', 'Hãy đăng nhập Google ở góc trên bên phải trước.', true);
-        return;
-      }
-      syncGasModalHeaderSummary();
-      document.getElementById('gasProfileModal')?.classList.add('show');
-      scanAndRenderGasSlots();
-    }
-
-    function closeGasProfileModal() {
-      document.getElementById('gasProfileModal')?.classList.remove('show');
-    }
-
-    async function selectDetectedGasSlot(slot, resolvedUrl, email) {
-      saveGasSlotPreference(slot, resolvedUrl, true);
-      activeGasUserEmail = email || '';
-      setReportGasAuthUI('authorized', 'Đang kết nối Sheet/Drive bằng: ' + (email || formatSlotShortLabel(slot)));
-      showToast('Đã chuyển tài khoản', 'Đang sử dụng ' + (email || formatSlotShortLabel(slot)) + ' để đọc/ghi Sheet & Drive.');
-      scanAndRenderGasSlots();
-      await afterGasProfileChanged();
-    }
-
-    async function afterGasProfileChanged() {
+    async function afterGasAuthChanged() {
       folderFilesCacheBySheet.clear();
       taskSummaryCacheByKey.clear();
       if (loadedReportConfig && loadedReportConfig.sheetName) {
@@ -1158,54 +966,6 @@
       }
     }
 
-    async function scanAndRenderGasSlots() {
-      const listEl = document.getElementById('gasSlotList');
-      if (!listEl) return;
-      listEl.innerHTML = '<div style="padding:12px;text-align:center;color:var(--muted);font-size:12px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang dò các phiên tài khoản Google trên trình duyệt…</div>';
-      const slots = [
-        { key: 'default', title: 'Mặc định (@enotion.io)' },
-        { key: 'u0', title: 'Phiên trình duyệt u/0 (Tài khoản thứ 1)' },
-        { key: 'u1', title: 'Phiên trình duyệt u/1 (Tài khoản thứ 2)' },
-        { key: 'u2', title: 'Phiên trình duyệt u/2 (Tài khoản thứ 3)' },
-        { key: 'u3', title: 'Phiên trình duyệt u/3 (Tài khoản thứ 4)' }
-      ];
-      const results = await Promise.all(slots.map(async s => ({ ...s, ...(await probeGasSlot(s.key)) })));
-      syncGasModalHeaderSummary();
-      listEl.innerHTML = results.map(r => {
-        const isCurrent = r.key === activeGasSlot && r.ok;
-        const statusLine = r.ok
-          ? ('Đang nhận email: <strong>' + escapeHtml(r.email || 'Đã cấp quyền') + '</strong>')
-          : 'Chưa cấp quyền hoặc không có tài khoản ở vị trí này';
-        const safeUrl = escapeHtml(r.url || '');
-        const safeEmail = escapeHtml(r.email || '');
-        let actionsHtml = '';
-        if (r.ok) {
-          actionsHtml = (isCurrent
-            ? '<span style="font-size:11px;font-weight:800;color:var(--accent);padding:0 6px;"><i class="fa-solid fa-circle-check"></i> Đang dùng</span>'
-            : '<button type="button" class="button-small" style="border-color:var(--accent);color:var(--accent);" data-slot="' + r.key + '" data-url="' + safeUrl + '" data-email="' + safeEmail + '" onclick="selectDetectedGasSlot(this.dataset.slot, this.dataset.url, this.dataset.email)">Dùng tài khoản này</button>') +
-            '<button type="button" class="button-small" data-slot="' + r.key + '" onclick="authorizeReportGasPopup(() => afterGasProfileChanged(), { slot: this.dataset.slot })" title="Cấp lại đủ quyền mở file Sheet con (openById)"><i class="fa-solid fa-key"></i> Cấp lại quyền</button>';
-        } else {
-          actionsHtml = '<button type="button" class="button-small" data-slot="' + r.key + '" onclick="authorizeReportGasPopup(() => afterGasProfileChanged(), { slot: this.dataset.slot })"><i class="fa-solid fa-right-to-bracket"></i> Đăng nhập / Cấp quyền</button>';
-        }
-        return '<div class="gas-slot-item' + (isCurrent ? ' is-current' : '') + '">' +
-          '<div class="gas-slot-meta">' +
-            '<strong>' + escapeHtml(r.title) + '</strong>' +
-            '<span>' + statusLine + '</span>' +
-          '</div>' +
-          '<div class="gas-slot-actions">' + actionsHtml + '</div>' +
-        '</div>';
-      }).join('');
-    }
-
-    async function copyCurrentPageLinkForOtherProfile() {
-      try {
-        await navigator.clipboard.writeText(window.location.href);
-        showToast('Đã copy link', 'Hãy dán link này sang cửa sổ Chrome Profile có quyền truy cập Folder.');
-      } catch (e) {
-        showToast('Không copy tự động được', window.location.href, true);
-      }
-    }
-
     async function verifySheetFolderAccess(sheetName) {
       const box = document.getElementById('folderAccessStatusBox');
       if (!box || !sheetName) return;
@@ -1215,25 +975,19 @@
       try {
         const data = await fetchFolderTestcaseFiles(sheetName, true);
         const count = Array.isArray(data.files) ? data.files.length : 0;
-        currentFolderAccessInfo = { ok: true, shortText: 'Hợp lệ (' + count + ' file)' };
         box.className = 'folder-access-bar is-ok';
         box.innerHTML =
-          '<span><i class="fa-solid fa-circle-check"></i> Đang dùng profile: <strong>' + escapeHtml(activeGasUserEmail || 'Đã xác thực') + '</strong> (' + formatSlotShortLabel(activeGasSlot) + ') · Đã xác nhận quyền đọc Folder Test Case (<strong>' + count + '</strong> file).</span>' +
-          '<div class="folder-access-actions">' +
-            '<button type="button" class="button-small" onclick="openGasProfileModal()"><i class="fa-solid fa-user-gear"></i> Đổi Profile / Cấp lại quyền</button>' +
-          '</div>';
+          '<span><i class="fa-solid fa-circle-check"></i> Tài khoản đang dùng: <strong>' + escapeHtml(activeGasUserEmail || 'Đã xác thực') + '</strong> · Đã xác nhận quyền đọc Folder Test Case (<strong>' + count + '</strong> file).</span>';
       } catch (err) {
         const errMsg = String(err?.message || '');
-        currentFolderAccessInfo = { ok: false, shortText: 'Không có quyền hoặc thiếu cấp quyền' };
+        const isPerm = !reportGasAccountMismatch && isGasPermissionErrorText(errMsg) || /chưa cấp đủ quyền/i.test(errMsg);
         box.className = 'folder-access-bar is-warn';
         box.innerHTML =
-          '<span><i class="fa-solid fa-triangle-exclamation"></i> <strong>Profile đang nhận (' + escapeHtml(activeGasUserEmail || 'chưa cấp quyền') + ') không mở được Folder Test Case ở ô A1:</strong> ' + escapeHtml(errMsg) + '</span>' +
-          '<div class="folder-access-actions">' +
-            '<button type="button" class="gas-auth-btn" style="height:30px;font-size:11px;" onclick="openGasProfileModal()"><i class="fa-solid fa-users-gear"></i> Chọn lại Profile có quyền</button>' +
-            '<button type="button" class="button-small" onclick="authorizeReportGasPopup(() => afterGasProfileChanged(), { useAccountChooser: true })"><i class="fa-solid fa-key"></i> Cấp lại quyền</button>' +
-          '</div>';
+          '<span><i class="fa-solid fa-triangle-exclamation"></i> <strong>Không mở được Folder Test Case ở ô A1.</strong> ' + escapeHtml(errMsg) + '</span>' +
+          (isPerm
+            ? '<div class="folder-access-actions"><button type="button" class="gas-auth-btn" style="height:30px;font-size:11px;" onclick="authorizeReportGasPopup(() => afterGasAuthChanged())"><i class="fa-solid fa-key"></i> Cấp quyền Sheet/Drive</button></div>'
+            : '');
       }
-      syncGasModalHeaderSummary();
     }
     let loadedReportConfig = null;
     let reportTemplateTasks = [];
@@ -2360,7 +2114,10 @@
     function jsonp(params, timeoutMs = 25000) {
       return new Promise((resolve, reject) => {
         const callback = 'reportSheetCallback_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+        if (reportGasAccountMismatch) { reject(new Error(buildAccountMismatchMessage(activeGasUserEmail))); return; }
         const url = new URL(getActiveReportGasUrl());
+        // Gửi email portal để Apps Script tự đối chiếu với tài khoản thực sự đang chạy (từ chối nếu lệch).
+        if (getPortalEmail()) url.searchParams.set('expectedUser', getPortalEmail());
         Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, String(value ?? '')));
         url.searchParams.set('callback', callback); url.searchParams.set('_t', Date.now());
         const script = document.createElement('script'); let settled = false;
@@ -2372,9 +2129,13 @@
         }, timeoutMs);
         window[callback] = data => {
           if (settled) return; settled = true; clearTimeout(timer); delete window[callback]; cleanup();
-          if (!data || data.success === false) reject(new Error(formatGasErrorMessage(data?.error)));
+          if (data && data.code === 'ACCOUNT_MISMATCH') {
+            activeGasUserEmail = String(data.user || '');
+            setReportGasAuthUI('mismatch', buildAccountMismatchMessage(activeGasUserEmail));
+            reject(new Error(buildAccountMismatchMessage(activeGasUserEmail)));
+          } else if (!data || data.success === false) reject(new Error(formatGasErrorMessage(data?.error)));
           else {
-            if (!reportGasAuthorized && loggedInUser) setReportGasAuthUI('authorized');
+            if (!reportGasAuthorized && !reportGasAccountMismatch && loggedInUser) setReportGasAuthUI('authorized');
             resolve(data);
           }
         };
@@ -3239,30 +3000,27 @@
         const hasPermErr = aggregate.errors.some(item => isGasPermissionErrorText(item.error) || isGasFolderAccessErrorText(item.error));
         if (hasPermErr) {
           const who = activeGasUserEmail || loggedInUser?.email || 'hiện tại';
-          setReportGasAuthUI('unauthorized', 'Profile ' + who + ' chưa cấp đủ quyền mở file Google Sheets (openById) hoặc không có quyền vào Folder.');
-          lines.unshift({
-            state: 'error',
-            text: 'Profile đang chạy (' + who + ') thiếu quyền mở file Google Sheets con hoặc đang nhầm Profile. Hãy bấm nút "Đổi tài khoản / Cấp lại quyền" bên dưới rồi bấm Allow.'
-          });
+          const needGrant = aggregate.errors.some(item => isGasPermissionErrorText(item.error));
+          if (needGrant) setReportGasAuthUI('unauthorized', 'Tài khoản ' + who + ' chưa cấp đủ quyền mở file Google Sheets (openById).');
+          const accountMsg = 'Tài khoản đang chạy (' + who + ') không có quyền truy cập Folder/file Test Case. Vui lòng kiểm tra lại tài khoản Google đang đăng nhập trên trình duyệt.' + getAccountMismatchNote();
+          const grantMsg = 'Tài khoản (' + who + ') chưa cấp đủ quyền mở file Google Sheets con. Hãy bấm "Cấp lại quyền" rồi nhấn Allow.';
+          lines.unshift({ state: 'error', text: needGrant ? grantMsg : accountMsg });
           const retryBtn = document.getElementById('retryAuthRefreshButton');
-          if (retryBtn) retryBtn.hidden = false;
+          if (retryBtn) retryBtn.hidden = !needGrant;
           const box = document.getElementById('folderAccessStatusBox');
           if (box) {
             box.hidden = false;
             box.className = 'folder-access-bar is-warn';
             box.innerHTML =
-              '<span><i class="fa-solid fa-triangle-exclamation"></i> Profile <strong>' + escapeHtml(who) + '</strong> thiếu quyền mở file Google Sheets con (<code>SpreadsheetApp.openById</code>) hoặc nhầm Profile trình duyệt.</span>' +
-              '<div class="folder-access-actions">' +
-                '<button type="button" class="gas-auth-btn" style="height:30px;font-size:11px;" onclick="authorizeReportGasPopup(() => afterGasProfileChanged(), { slot: activeGasSlot })"><i class="fa-solid fa-key"></i> Cấp đủ quyền cho ' + escapeHtml(who) + '</button>' +
-                '<button type="button" class="button-small" onclick="openGasProfileModal()"><i class="fa-solid fa-users-gear"></i> Đổi sang Profile khác</button>' +
-              '</div>';
+              '<span><i class="fa-solid fa-triangle-exclamation"></i> ' + escapeHtml(needGrant ? grantMsg : accountMsg) + '</span>' +
+              (needGrant ? '<div class="folder-access-actions"><button type="button" class="gas-auth-btn" style="height:30px;font-size:11px;" onclick="authorizeReportGasPopup(() => afterGasAuthChanged())"><i class="fa-solid fa-key"></i> Cấp quyền Sheet/Drive</button></div>' : '');
           }
         }
         finishRefreshProgress(hasErrors ? 'Cập nhật xong, có lỗi' : 'Cập nhật hoàn tất', lines, hasErrors);
         showToast('Cập nhật report xong', lines.map(l => l.text).join(' '), hasErrors);
       } catch (error) {
         const msg = error?.message || 'Đã xảy ra lỗi không xác định.';
-        if (isGasPermissionErrorText(msg) || isGasFolderAccessErrorText(msg)) {
+        if (isGasPermissionErrorText(msg)) {
           const retryBtn = document.getElementById('retryAuthRefreshButton');
           if (retryBtn) retryBtn.hidden = false;
         }
@@ -3276,10 +3034,6 @@
     window.addEventListener('storage', event => {
       if (event.key === 'jira_google_user') {
         updateAuthUI();
-        return;
-      }
-      if (event.key && event.key.indexOf(GAS_PROFILE_STORAGE_PREFIX) === 0) {
-        checkReportGasAuth();
         return;
       }
       const userKey = getUserRecentProjectsKey();
@@ -3308,11 +3062,6 @@
       });
       document.getElementById('mappingModal').addEventListener('keydown', event => { if (event.key === 'Escape') closeMappingModal(); });
       document.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && document.getElementById('gasProfileModal')?.classList.contains('show')) {
-          event.stopPropagation();
-          closeGasProfileModal();
-          return;
-        }
         if (event.key === 'Escape' && document.getElementById('testcaseQuickViewModal')?.classList.contains('show')) {
           event.stopPropagation();
           closeTestcaseQuickView();
