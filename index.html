@@ -312,6 +312,41 @@
         html.dark-mode table thead { background-color: #192338 !important; }
         html.dark-mode table tbody tr { border-color: var(--border-default) !important; }
         html.dark-mode .shadow-sm, html.dark-mode .shadow-md { --tw-shadow-color: rgb(0 0 0 / 0.35); }
+
+        /* === UNIFIED PORTAL DESIGN SYSTEM OVERRIDES === */
+        :root {
+            --surface-bg: #f8fafc;
+            --badge-success-bg: #ecfdf5; --badge-success-text: #047857;
+            --badge-warning-bg: #fffbeb; --badge-warning-text: #b45309;
+            --badge-danger-bg: #fef2f2;  --badge-danger-text: #b91c1c;
+            --badge-info-bg: #eff6ff;    --badge-info-text: #1d4ed8;
+            --badge-neutral-bg: #f1f5f9; --badge-neutral-text: #475569;
+            --row-hover: #f8fafc;
+        }
+        html.dark-mode {
+            --badge-success-bg: rgba(16, 185, 129, 0.16); --badge-success-text: #6ee7b7;
+            --badge-warning-bg: rgba(245, 158, 11, 0.16); --badge-warning-text: #fcd34d;
+            --badge-danger-bg: rgba(239, 68, 68, 0.16);   --badge-danger-text: #fca5a5;
+            --badge-info-bg: rgba(59, 130, 246, 0.16);    --badge-info-text: #93c5fd;
+            --badge-neutral-bg: rgba(148, 163, 184, 0.16); --badge-neutral-text: #cbd5e1;
+            --row-hover: rgba(99, 102, 241, 0.08);
+        }
+        .status-pill { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+        .status-pill-success { background: var(--badge-success-bg); color: var(--badge-success-text); }
+        .status-pill-warning { background: var(--badge-warning-bg); color: var(--badge-warning-text); }
+        .status-pill-danger  { background: var(--badge-danger-bg);  color: var(--badge-danger-text); }
+        .status-pill-info    { background: var(--badge-info-bg);    color: var(--badge-info-text); }
+        .status-pill-neutral { background: var(--badge-neutral-bg); color: var(--badge-neutral-text); }
+        table tbody tr:hover { background-color: var(--row-hover) !important; }
+        .app-header {
+            display: flex !important;
+            justify-content: space-between;
+            align-items: center;
+            height: 64px !important;
+            min-height: 64px !important;
+            max-height: 64px !important;
+            flex: 0 0 64px !important;
+        }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans h-screen w-full flex flex-col md:flex-row overflow-hidden relative">
@@ -321,110 +356,80 @@
     <div id="sidebarOverlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/60 z-40 hidden md:hidden backdrop-blur-sm transition-opacity opacity-0"></div>
 
     <!-- SIDEBAR -->
-    <aside id="mainSidebar" class="fixed md:relative top-0 left-0 h-screen w-[280px] md:w-[264px] text-white flex flex-col flex-shrink-0 shadow-2xl z-50 transition-transform duration-300 -translate-x-full md:translate-x-0 bg-cover bg-center bg-no-repeat border-r border-slate-900/20"
-           style="background-image: linear-gradient(180deg, rgba(15, 23, 42, 0.82) 0%, rgba(17, 24, 39, 0.88) 55%, rgba(30, 27, 75, 0.92) 100%), url('./trungkhanh.jpg');">
-        
-        <div class="h-[68px] flex items-center justify-between px-5 border-b border-white/10 bg-slate-950/30 backdrop-blur-md">
+    <aside id="mainSidebar" class="fixed md:relative top-0 left-0 h-screen w-[264px] bg-slate-950 text-white flex flex-col flex-shrink-0 z-50 transition-transform duration-200 -translate-x-full md:translate-x-0 border-r border-slate-800/80">
+        <div class="h-16 flex items-center justify-between px-5 border-b border-slate-800/80">
             <div class="flex items-center gap-3 min-w-0">
-                <div class="w-9 h-9 rounded-lg bg-indigo-500/25 border border-indigo-400/30 flex items-center justify-center shrink-0">
-                    <i class="fa-solid fa-square-poll-vertical text-indigo-300 text-lg" aria-hidden="true"></i>
+                <div class="w-9 h-9 rounded-lg bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-square-poll-vertical text-indigo-400 text-base" aria-hidden="true"></i>
                 </div>
                 <div class="min-w-0">
                     <h1 class="text-base font-extrabold tracking-tight leading-tight text-white">QC Portal</h1>
-                    <p class="text-slate-300 text-[11px] font-medium tracking-wide truncate">Report &amp; Device Tool</p>
+                    <p class="text-slate-400 text-[11px] font-medium tracking-wide truncate">Report &amp; Device Tool</p>
                 </div>
             </div>
-            <button type="button" onclick="toggleSidebar()" aria-label="Đóng menu" class="md:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg text-white/75 hover:text-white hover:bg-white/10 transition focus:outline-none focus:ring-2 focus:ring-indigo-400">
-                <i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i>
+            <button type="button" onclick="toggleSidebar()" aria-label="Đóng menu" class="md:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">
+                <i class="fa-solid fa-xmark text-base" aria-hidden="true"></i>
             </button>
         </div>
 
-        <nav aria-label="Điều hướng chính" class="flex flex-col gap-1.5 p-3.5 overflow-y-auto flex-1 bg-transparent custom-scrollbar">
-            <span class="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Workspace</span>
-            <a href="index" aria-current="page" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-semibold rounded-xl transition border border-indigo-400/40 bg-indigo-600/80 hover:bg-indigo-500/85 text-white backdrop-blur-md shadow-sm relative">
-                <span class="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-indigo-200" aria-hidden="true"></span>
-                <i class="fa-solid fa-chart-line w-5 text-center text-base text-indigo-100" aria-hidden="true"></i> 
+        <nav aria-label="Điều hướng chính" class="flex flex-col gap-1 p-3 overflow-y-auto flex-1 custom-scrollbar">
+            <span class="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">Workspace</span>
+            <a href="index" aria-current="page" class="whitespace-nowrap flex items-center gap-3 px-3 py-2.5 text-sm font-semibold rounded-lg transition bg-indigo-600 text-white shadow-sm relative">
+                <span class="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-indigo-200" aria-hidden="true"></span>
+                <i class="fa-solid fa-chart-line w-5 text-center text-sm text-indigo-100" aria-hidden="true"></i>
                 <span>Báo Cáo Daily</span>
             </a>
-            <a href="task-progress" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-medium rounded-xl transition border border-transparent hover:border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white backdrop-blur-sm">
-                <i class="fa-solid fa-chart-column w-5 text-center text-base text-slate-300" aria-hidden="true"></i>
+            <a href="task-progress" class="whitespace-nowrap flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition text-slate-300 hover:text-white hover:bg-slate-800/80">
+                <i class="fa-solid fa-chart-column w-5 text-center text-sm text-slate-400" aria-hidden="true"></i>
                 <span>Tạo/xem sheet report</span>
             </a>
-            <span class="px-3 pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Thiết bị</span>
-            <a href="device_manage" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-medium rounded-xl transition border border-transparent hover:border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white backdrop-blur-sm">
-                <i class="fa-solid fa-mobile-screen-button w-5 text-center text-base text-slate-300" aria-hidden="true"></i> 
+            <span class="px-3 pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">Thiết bị</span>
+            <a href="device_manage" class="whitespace-nowrap flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition text-slate-300 hover:text-white hover:bg-slate-800/80">
+                <i class="fa-solid fa-mobile-screen-button w-5 text-center text-sm text-slate-400" aria-hidden="true"></i>
                 <span>Mượn Device</span>
             </a>
-            <a href="device_info" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-medium rounded-xl transition border border-transparent hover:border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white backdrop-blur-sm">
-                <i class="fa-solid fa-circle-info w-5 text-center text-base text-slate-300" aria-hidden="true"></i> 
+            <a href="device_info" class="whitespace-nowrap flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition text-slate-300 hover:text-white hover:bg-slate-800/80">
+                <i class="fa-solid fa-circle-info w-5 text-center text-sm text-slate-400" aria-hidden="true"></i>
                 <span>Thông tin Device</span>
             </a>
         </nav>
     </aside>
 
     <div class="flex-1 min-w-0 flex flex-col h-full overflow-hidden bg-slate-50 relative">
-        <header class="app-header bg-white text-slate-800 border-b border-slate-200 z-10 px-4 md:px-6 items-center">
+        <header class="app-header bg-white text-slate-800 border-b border-slate-200 z-20 px-4 md:px-6 items-center gap-3">
             <div class="app-header-title flex items-center gap-2.5 min-w-0">
-                <button type="button" onclick="toggleSidebar()" aria-label="Mở menu điều hướng" class="md:hidden w-10 h-10 inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
-                    <i class="fa-solid fa-bars text-lg" aria-hidden="true"></i>
+                <button type="button" onclick="toggleSidebar()" aria-label="Mở menu điều hướng" class="md:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-slate-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition">
+                    <i class="fa-solid fa-bars text-base" aria-hidden="true"></i>
                 </button>
                 <h2 class="app-header-heading text-base sm:text-lg font-bold tracking-tight text-slate-900">Báo Cáo Daily</h2>
-                <button type="button" id="themeToggleBtn" data-theme-toggle onclick="toggleDarkMode()" aria-label="Bật chế độ tối" aria-pressed="false" title="Bật chế độ tối" class="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-1">
-                    <i class="fa-solid fa-moon text-sm" aria-hidden="true"></i>
-                </button>
-            </div>
-            
-            <div class="app-header-center hidden lg:flex min-w-0 justify-center items-center">
-                <div class="w-full max-w-[440px] px-3.5 py-1.5 rounded-full bg-slate-50/90 border border-slate-200/80 cursor-default">
-                    <div class="travel-marquee">
-                        <div class="travel-marquee-track">
-                            <div class="travel-marquee-group">
-                                <span class="travel-marquee-message soft-text">
-                                    <i class="fa-solid fa-plane-departure" aria-hidden="true"></i>
-                                    Have a good trip!!!
-                                </span>
-                                <span class="update-marquee-message soft-text">
-                                    <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
-                                    Reload the page to get new update!
-                                </span>
-                            </div>
-                            <div class="travel-marquee-group" aria-hidden="true">
-                                <span class="travel-marquee-message soft-text">
-                                    <i class="fa-solid fa-plane-departure" aria-hidden="true"></i>
-                                    Have a good trip!!!
-                                </span>
-                                <span class="update-marquee-message soft-text">
-                                    <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
-                                    Reload the page to get new update!
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
             </div>
 
-            <div class="app-header-actions flex justify-end items-center gap-3">
+            <div class="app-header-actions flex justify-end items-center gap-2.5">
                 <div id="fileInfo" class="app-header-project hidden flex items-center gap-2.5 bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-200/70 text-xs">
                     <div class="app-header-project-copy"><span class="text-indigo-500 font-medium">Project:</span> <strong id="jiraProjectName" class="app-header-project-name text-indigo-800 font-bold">---</strong></div>
-                    <button type="button" onclick="changeJiraProject()" title="Đổi bộ lọc Jira" aria-label="Đổi bộ lọc Jira" class="app-header-change-link px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold rounded-md transition flex items-center gap-1.5">
+                    <button type="button" onclick="changeJiraProject()" title="Đổi bộ lọc Jira" aria-label="Đổi bộ lọc Jira" class="app-header-change-link px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold rounded-md cursor-pointer transition flex items-center gap-1.5">
                         <i class="fa-solid fa-arrows-rotate text-[10px]" aria-hidden="true"></i><span class="app-header-change-link-label">Đổi bộ lọc</span>
                     </button>
                 </div>
-                
-                <div id="authSection" class="relative flex items-center min-h-[40px]">
+
+                <button type="button" id="themeToggleBtn" data-theme-toggle onclick="toggleDarkMode()" aria-label="Bật chế độ tối" aria-pressed="false" title="Chuyển chế độ màu" class="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 cursor-pointer transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                    <i class="fa-solid fa-moon text-sm" aria-hidden="true"></i>
+                </button>
+
+                <div id="authSection" class="relative flex items-center min-h-[36px]">
                     <div id="g_id_onload" data-client_id="149310433677-uvpoilv41na98qdjlj58cpmfl8u9946e.apps.googleusercontent.com" data-hd="enotion.io" data-callback="handleCredentialResponse" data-auto_prompt="false"></div>
-                    <div id="loginOption" class="relative cursor-pointer flex items-center gap-2 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-200 transition overflow-hidden">
-                        <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="w-6 h-6 rounded-full border border-slate-300 bg-white object-cover" alt="Guest">
+                    <div id="loginOption" class="relative cursor-pointer flex items-center gap-2 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-200 transition overflow-hidden h-9">
+                        <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="w-5 h-5 rounded-full border border-slate-300 bg-white object-cover" alt="Guest">
                         <span class="text-slate-700 font-semibold text-xs hidden sm:block">Đăng nhập</span>
                         <div class="absolute inset-0 z-10 opacity-[0.01] flex items-center justify-center cursor-pointer">
                             <div class="g_id_signin" data-type="standard" data-size="large" data-theme="outline" data-text="sign_in_with" data-shape="rectangular" data-logo_alignment="left"></div>
                         </div>
                     </div>
-                    <button type="button" id="userProfileBtn" aria-label="Tài khoản người dùng" title="Tài khoản người dùng" aria-haspopup="true" aria-expanded="false" aria-controls="userDropdown" class="hidden relative cursor-pointer flex items-center justify-center p-0 bg-transparent hover:bg-transparent rounded-full border-0 transition focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2" onclick="toggleUserDropdown(event)">
+                    <button type="button" id="userProfileBtn" aria-label="Tài khoản người dùng" title="Tài khoản người dùng" aria-haspopup="true" aria-expanded="false" aria-controls="userDropdown" class="hidden relative cursor-pointer flex items-center justify-center p-0 bg-transparent hover:bg-transparent rounded-full border-0 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" onclick="toggleUserDropdown(event)">
                         <img id="userAvatar" src="" class="w-9 h-9 rounded-full border border-slate-300 bg-white object-cover" alt="User avatar">
                     </button>
                     <div id="userDropdown" role="menu" class="hidden absolute right-0 top-full mt-2 w-48 bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden z-[70]">
-                        <button type="button" role="menuitem" onclick="handleLogout()" class="w-full flex items-center gap-2.5 px-4 py-3 text-left text-rose-600 hover:bg-rose-50 text-xs font-semibold transition">
+                        <button type="button" role="menuitem" onclick="handleLogout()" class="w-full flex items-center gap-2.5 px-4 py-3 text-left text-rose-600 hover:bg-rose-50 text-xs font-semibold cursor-pointer transition">
                             <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Đăng xuất
                         </button>
                     </div>
@@ -530,12 +535,75 @@
                             <i class="fa-solid fa-cloud-arrow-down" aria-hidden="true"></i> Tải dữ liệu ticket
                         </button>
                         </div>
-                        <div id="jiraConnectionLockOverlay" class="hidden absolute inset-0 z-30 cursor-wait rounded-xl" onclick="showJiraConnectionWaitToast()" aria-hidden="true"></div>
+                        <div id="jiraConnectionLockOverlay" class="hidden absolute inset-0 z-30 rounded-xl bg-white/75 dark:bg-slate-950/70 backdrop-blur-[1px] flex items-center justify-center p-4">
+                            <div id="jiraDisconnectedBanner" class="bg-white border border-slate-200 rounded-xl shadow-md px-5 py-4 max-w-md w-full text-center space-y-2.5">
+                                <div class="w-10 h-10 mx-auto rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center text-lg">
+                                    <i class="fa-brands fa-jira" aria-hidden="true"></i>
+                                </div>
+                                <p id="jiraOverlayMessage" class="text-xs font-semibold text-slate-700">Kết nối tài khoản Jira để chọn Workspace, Space và tải ticket.</p>
+                                <button type="button" id="jiraOverlayConnectBtn" onclick="connectJiraAccount()" class="inline-flex items-center justify-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm cursor-pointer transition">
+                                    <i class="fa-solid fa-plug" aria-hidden="true"></i> Kết nối Jira ngay
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </section>
 
                 <div id="reportDashboard" class="hidden space-y-5">
                     <div id="mainDashboardView" class="space-y-5">
+                        <!-- FULL-WIDTH DASHBOARD ACTION BAR -->
+                        <section class="bg-white rounded-xl border border-slate-200 px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="flex items-center gap-2 text-xs font-semibold text-slate-600 min-w-0">
+                                <i class="fa-solid fa-bolt text-indigo-500" aria-hidden="true"></i>
+                                <span class="truncate">Thao tác nhanh cho báo cáo hiện tại</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" id="btnReopenMalformedPopup" onclick="showMalformedTagTicketsPopup(rawJiraData, true)" class="hidden shrink-0 inline-flex justify-center items-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg shadow-sm cursor-pointer transition" title="Xem danh sách ticket sai định dạng hoặc typo Tag">
+                                    <i class="fa-solid fa-triangle-exclamation text-xs" aria-hidden="true"></i> <span id="malformedTicketCountLabel">0 ticket lỗi tag</span>
+                                </button>
+                                <button type="button" onclick="openCreateUpdateReportModal()" class="shrink-0 inline-flex justify-center items-center gap-1.5 px-3 py-2 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold rounded-lg cursor-pointer transition">
+                                    <i class="fa-solid fa-file-circle-plus text-xs" aria-hidden="true"></i> Tạo report testcase
+                                </button>
+                                <button type="button" id="btnRefreshJiraData" onclick="fetchJiraDataFromUrl(true)" class="shrink-0 inline-flex justify-center items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold rounded-lg cursor-pointer transition">
+                                    <i class="fa-solid fa-rotate text-xs" aria-hidden="true"></i> Cập nhật Jira
+                                </button>
+                                <button type="button" id="copyBtn" onclick="openTagSelectionModal()" class="shrink-0 inline-flex justify-center items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm cursor-pointer transition">
+                                    <i class="fa-solid fa-copy text-xs" aria-hidden="true"></i> Xuất Báo Cáo
+                                </button>
+                            </div>
+                        </section>
+
+                        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full" aria-label="Chỉ số tổng quan">
+                            <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between gap-4 hover:border-indigo-300 transition-colors">
+                                <div>
+                                    <p class="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Ticket Được Chọn</p>
+                                    <p id="kpiTotal" class="mt-1 text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">0</p>
+                                </div>
+                                <div class="w-11 h-11 shrink-0 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl flex items-center justify-center text-lg"><i class="fa-solid fa-list-check" aria-hidden="true"></i></div>
+                            </div>
+                            <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between gap-4 hover:border-purple-300 transition-colors">
+                                <div>
+                                    <p class="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Tổng Số Loại Tag</p>
+                                    <p id="kpiTags" class="mt-1 text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">0</p>
+                                </div>
+                                <div class="w-11 h-11 shrink-0 bg-purple-50 text-purple-600 border border-purple-100 rounded-xl flex items-center justify-center text-lg"><i class="fa-solid fa-tags" aria-hidden="true"></i></div>
+                            </div>
+                            <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between gap-4 hover:border-rose-300 transition-colors">
+                                <div>
+                                    <p class="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Highest / High</p>
+                                    <p id="kpiHighPriority" class="mt-1 text-2xl sm:text-3xl font-extrabold text-rose-600 tabular-nums">0</p>
+                                </div>
+                                <div class="w-11 h-11 shrink-0 bg-rose-50 text-rose-600 border border-rose-100 rounded-xl flex items-center justify-center text-lg"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></div>
+                            </div>
+                            <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between gap-4 hover:border-emerald-300 transition-colors">
+                                <div>
+                                    <p class="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Status Đang Lọc</p>
+                                    <p id="kpiActiveStatuses" class="mt-1 text-2xl sm:text-3xl font-extrabold text-emerald-600 tabular-nums">0</p>
+                                </div>
+                                <div class="w-11 h-11 shrink-0 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl flex items-center justify-center text-lg"><i class="fa-solid fa-file-circle-check" aria-hidden="true"></i></div>
+                            </div>
+                        </section>
+
                         
                         <div id="reportSetupGrid" class="grid grid-cols-1 xl:grid-cols-2 gap-5 items-stretch">
                         <!-- ================= GIAO DIỆN FORM CẤU HÌNH HIỆN ĐẠI ================= -->
@@ -558,11 +626,10 @@
                                             <input type="text" id="reportGameNameInput" oninput="saveHeaderConfig(); autoUpdateSheetName();" placeholder="VD: 9684 - Lucky Spin" class="block w-full h-10 px-3 text-sm text-slate-900 bg-slate-50/50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors" />
                                         </div>
                                         <div class="space-y-1">
-                                            <label for="reportVersionGameTextInput" class="block text-xs font-semibold text-slate-600">Version Game &amp; Build</label>
-                                            <div class="relative">
-                                                <input type="text" id="reportVersionGameTextInput" oninput="syncVersionGameValue()" placeholder="VD: 1.0.0 - 01/12" class="block w-full h-10 pl-3 pr-10 text-sm text-slate-900 bg-slate-50/50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors" aria-label="Version Game & Build" />
-                                                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" aria-hidden="true"><i class="fa-regular fa-calendar-days"></i></span>
-                                                <input type="date" id="reportVersionGameDateInput" onchange="syncVersionGameValue()" class="absolute right-1.5 top-1/2 z-20 h-8 w-8 -translate-y-1/2 cursor-pointer opacity-0" aria-label="Chọn ngày version game" title="Chọn ngày version game" />
+                                            <label for="reportVersionGameTextInput" class="block text-xs font-semibold text-slate-600">Version Game &amp; Ngày Build</label>
+                                            <div class="flex items-center gap-2">
+                                                <input type="text" id="reportVersionGameTextInput" oninput="syncVersionGameValue()" placeholder="VD: 1.0.0" class="min-w-0 flex-1 h-10 px-3 text-sm text-slate-900 bg-slate-50/50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors" aria-label="Version Game" />
+                                                <input type="date" id="reportVersionGameDateInput" onchange="syncVersionGameValue()" class="w-[136px] shrink-0 h-10 px-2 text-xs text-slate-700 bg-slate-50/50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer transition-colors" aria-label="Chọn ngày version game" title="Chọn ngày version game" />
                                                 <input type="hidden" id="reportVersionGameInput" />
                                             </div>
                                         </div>
@@ -657,20 +724,7 @@
                                 <h3 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
                                     <i class="fa-solid fa-sliders text-indigo-600" aria-hidden="true"></i> Bộ lọc &amp; Cấu hình Báo cáo
                                 </h3>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <button type="button" onclick="openCreateUpdateReportModal()" class="shrink-0 inline-flex justify-center items-center gap-1.5 px-3 py-2 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                        <i class="fa-solid fa-file-circle-plus text-xs" aria-hidden="true"></i> Tạo report testcase
-                                    </button>
-                                    <button type="button" id="btnReopenMalformedPopup" onclick="showMalformedTagTicketsPopup(rawJiraData, true)" class="hidden shrink-0 inline-flex justify-center items-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-amber-500" title="Xem danh sách ticket sai định dạng hoặc typo Tag">
-                                        <i class="fa-solid fa-triangle-exclamation text-xs" aria-hidden="true"></i> <span id="malformedTicketCountLabel">0 ticket lỗi tag</span>
-                                    </button>
-                                    <button type="button" id="btnRefreshJiraData" onclick="fetchJiraDataFromUrl(true)" class="shrink-0 inline-flex justify-center items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-slate-400">
-                                        <i class="fa-solid fa-rotate text-xs" aria-hidden="true"></i> Cập nhật
-                                    </button>
-                                    <button id="copyBtn" onclick="openTagSelectionModal()" class="shrink-0 inline-flex justify-center items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                                        <i class="fa-solid fa-copy text-xs" aria-hidden="true"></i> Xuất Báo Cáo
-                                    </button>
-                                </div>
+<span class="text-[11px] font-medium text-slate-400">Tự động cập nhật biểu đồ &amp; bảng</span>
                             </div>
 
                             <div class="p-5 space-y-5 flex-1">
@@ -734,36 +788,7 @@
 
                         </div>
 
-                        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full" aria-label="Chỉ số tổng quan">
-                            <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between gap-4 hover:border-indigo-300 transition-colors">
-                                <div>
-                                    <p class="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Ticket Được Chọn</p>
-                                    <p id="kpiTotal" class="mt-1 text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">0</p>
-                                </div>
-                                <div class="w-11 h-11 shrink-0 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl flex items-center justify-center text-lg"><i class="fa-solid fa-list-check" aria-hidden="true"></i></div>
-                            </div>
-                            <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between gap-4 hover:border-purple-300 transition-colors">
-                                <div>
-                                    <p class="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Tổng Số Loại Tag</p>
-                                    <p id="kpiTags" class="mt-1 text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">0</p>
-                                </div>
-                                <div class="w-11 h-11 shrink-0 bg-purple-50 text-purple-600 border border-purple-100 rounded-xl flex items-center justify-center text-lg"><i class="fa-solid fa-tags" aria-hidden="true"></i></div>
-                            </div>
-                            <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between gap-4 hover:border-rose-300 transition-colors">
-                                <div>
-                                    <p class="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Highest / High</p>
-                                    <p id="kpiHighPriority" class="mt-1 text-2xl sm:text-3xl font-extrabold text-rose-600 tabular-nums">0</p>
-                                </div>
-                                <div class="w-11 h-11 shrink-0 bg-rose-50 text-rose-600 border border-rose-100 rounded-xl flex items-center justify-center text-lg"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></div>
-                            </div>
-                            <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between gap-4 hover:border-emerald-300 transition-colors">
-                                <div>
-                                    <p class="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Status Đang Lọc</p>
-                                    <p id="kpiActiveStatuses" class="mt-1 text-2xl sm:text-3xl font-extrabold text-emerald-600 tabular-nums">0</p>
-                                </div>
-                                <div class="w-11 h-11 shrink-0 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl flex items-center justify-center text-lg"><i class="fa-solid fa-file-circle-check" aria-hidden="true"></i></div>
-                            </div>
-                        </section>
+                        
 
                         <section class="grid grid-cols-1 lg:grid-cols-3 gap-5 w-full">
                             <div class="lg:col-span-2 bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 flex flex-col">
@@ -859,7 +884,7 @@
     </div>
 
     <!-- MODAL TẠO BÁO CÁO CREATE/UPDATE TESTCASE -->
-    <div id="createUpdateReportModal" class="hidden fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="createUpdateReportTitle">
+    <div id="createUpdateReportModal" onclick="if (event.target === this) closeCreateUpdateReportModal()" class="hidden fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="createUpdateReportTitle">
         <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl custom-scrollbar">
             <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 bg-slate-50/70">
                 <div><h3 id="createUpdateReportTitle" class="text-base font-bold text-slate-800"><i class="fa-solid fa-file-circle-plus mr-2 text-indigo-600" aria-hidden="true"></i>Tạo báo cáo Create/Update Testcase</h3><p class="mt-0.5 text-xs text-slate-500">Báo cáo sẽ lấy ID &amp; Game Name từ phần Thông tin Báo cáo.</p></div>
@@ -897,7 +922,7 @@
     </div>
 
     <!-- MODAL LỰA CHỌN SCOPE -->
-    <div id="scopeSelectionModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="scopeModalTitle">
+    <div id="scopeSelectionModal" onclick="if (event.target === this) closeScopeModal()" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="scopeModalTitle">
         <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex justify-between items-center">
                 <div><h3 id="scopeModalTitle" class="text-base font-bold text-slate-800"><i class="fa-solid fa-bullseye text-indigo-600 mr-2" aria-hidden="true"></i>Chọn Scope kiểm thử</h3><p class="text-xs text-slate-500 mt-0.5">Scope mới sẽ được lưu trên trình duyệt để dùng ở lần sau.</p></div>
@@ -912,7 +937,7 @@
     </div>
 
     <!-- MODAL LỰA CHỌN TAG -->
-    <div id="tagSelectionModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="tagModalTitle">
+    <div id="tagSelectionModal" onclick="if (event.target === this) closeTagModal()" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="tagModalTitle">
         <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col transform transition-all">
             <div class="px-5 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50/70">
                 <h3 id="tagModalTitle" class="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -944,7 +969,7 @@
         </div>
     </div>
 
-    <div id="copyFallbackModal" class="hidden fixed inset-0 z-[120] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="copyFallbackTitle">
+    <div id="copyFallbackModal" onclick="if (event.target === this) closeCopyFallbackModal()" class="hidden fixed inset-0 z-[120] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="copyFallbackTitle">
         <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-xl overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/70">
                 <h3 id="copyFallbackTitle" class="text-base font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-clipboard text-indigo-600" aria-hidden="true"></i> Sao chép báo cáo</h3>
@@ -1679,17 +1704,33 @@
         }
 
         function syncJiraControlsLock() {
-            const locked = !jiraOAuthConnected || jiraConnectionPending || jiraConnectionCheckPending;
+            const pending = jiraConnectionPending || jiraConnectionCheckPending;
+            const locked = !jiraOAuthConnected || pending;
             const overlay = document.getElementById('jiraConnectionLockOverlay');
+            const msg = document.getElementById('jiraOverlayMessage');
+            const btn = document.getElementById('jiraOverlayConnectBtn');
             const region = document.getElementById('jiraControlsRegion');
             const content = document.getElementById('jiraControlsContent');
-            if (overlay) overlay.classList.toggle('hidden', !locked);
-            if (region) {
-                region.setAttribute('aria-busy', String(locked));
+            if (overlay) {
+                overlay.classList.toggle('hidden', !locked);
+                overlay.classList.toggle('cursor-wait', pending);
             }
+            if (msg && btn) {
+                if (!loggedInUser) {
+                    msg.textContent = 'Vui lòng đăng nhập bằng tài khoản Google @enotion.io ở góc trên bên phải trước.';
+                    btn.classList.add('hidden');
+                } else if (pending) {
+                    msg.textContent = 'Đang kiểm tra / xác thực kết nối Jira...';
+                    btn.classList.add('hidden');
+                } else {
+                    msg.textContent = 'Kết nối tài khoản Jira để chọn Workspace, Space và tải ticket.';
+                    btn.classList.remove('hidden');
+                }
+            }
+            if (region) region.setAttribute('aria-busy', String(pending));
             if (content) {
                 content.inert = locked;
-                region.classList.toggle('opacity-60', locked);
+                region.classList.toggle('opacity-60', pending);
             }
         }
 
@@ -4054,15 +4095,19 @@
             rows.forEach(row => {
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-indigo-50/50 transition border-b border-slate-100';
-                let statusClass = 'bg-slate-100 text-slate-700';
+                let statusClass = 'status-pill-neutral';
                 const sUpper = row.status.toUpperCase();
-                if (['CLOSED', 'DONE', 'RESOLVED', 'FIXED'].includes(sUpper)) statusClass = 'bg-emerald-100 text-emerald-800';
-                else if (['DEPLOYED'].includes(sUpper)) statusClass = 'bg-blue-100 text-blue-800';
-                else if (['IN PROGRESS', 'IN-PROGRESS'].includes(sUpper)) statusClass = 'bg-amber-100 text-amber-800';
-                else if (['WONT FIX', 'WON\'T FIX'].includes(sUpper)) statusClass = 'bg-rose-100 text-rose-800';
+                if (['CLOSED', 'DONE', 'RESOLVED', 'FIXED'].includes(sUpper)) statusClass = 'status-pill-success';
+                else if (['DEPLOYED'].includes(sUpper)) statusClass = 'status-pill-info';
+                else if (['IN PROGRESS', 'IN-PROGRESS'].includes(sUpper)) statusClass = 'status-pill-warning';
+                else if (['WONT FIX', 'WON\'T FIX'].includes(sUpper)) statusClass = 'status-pill-danger';
                 const pColor = priorityColors[row.priority] || '#64748B';
+                const ticketUrl = resolveJiraTicketBrowseUrl(row.key);
+                const keyCellHtml = ticketUrl
+                    ? '<a href="' + ticketUrl + '" target="_blank" rel="noopener noreferrer" class="font-mono font-bold text-indigo-600 hover:underline inline-flex items-center gap-1">' + (row.key || 'N/A') + '<i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-60" aria-hidden="true"></i></a>'
+                    : '<span class="font-mono font-bold text-indigo-600">' + (row.key || 'N/A') + '</span>';
 
-                tr.innerHTML = '<td class="px-4 py-3 font-bold text-indigo-600 whitespace-nowrap">' + (row.key || 'N/A') + '</td><td class="px-4 py-3 whitespace-nowrap"><span class="bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded text-[11px] font-bold">[' + row.tags + ']</span></td><td class="px-4 py-3 max-w-md truncate font-medium text-slate-700" title="' + row.summary + '">' + row.summary + '</td><td class="px-4 py-3 whitespace-nowrap"><span class="text-white text-[10px] font-bold px-2 py-1 rounded" style="background-color: ' + pColor + '">' + row.priority + '</span></td><td class="px-4 py-3 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-[11px] font-bold ' + statusClass + '">' + row.status + '</span></td><td class="px-4 py-3 whitespace-nowrap font-medium text-slate-600">' + row.assignee + '</td>';
+                tr.innerHTML = '<td class="px-4 py-3 whitespace-nowrap">' + keyCellHtml + '</td><td class="px-4 py-3 whitespace-nowrap"><span class="bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded text-[11px] font-bold">[' + row.tags + ']</span></td><td class="px-4 py-3 max-w-md truncate font-medium text-slate-700" title="' + row.summary + '">' + row.summary + '</td><td class="px-4 py-3 whitespace-nowrap"><span class="text-white text-[10px] font-bold px-2 py-1 rounded" style="background-color: ' + pColor + '">' + row.priority + '</span></td><td class="px-4 py-3 whitespace-nowrap"><span class="status-pill ' + statusClass + '">' + row.status + '</span></td><td class="px-4 py-3 whitespace-nowrap font-medium text-slate-600">' + row.assignee + '</td>';
                 tbody.appendChild(tr);
             });
         }
@@ -4103,14 +4148,18 @@
                     const tr = document.createElement('tr');
                     tr.className = 'hover:bg-slate-50 transition border-b border-slate-100';
                     const pColor = priorityColors[row.priority] || '#64748B';
-                    let statusClass = 'bg-slate-100 text-slate-700';
+                    let statusClass = 'status-pill-neutral';
                     const sUpper = row.status.toUpperCase();
-                    if (['CLOSED', 'DONE', 'RESOLVED', 'FIXED'].includes(sUpper)) statusClass = 'bg-emerald-100 text-emerald-800';
-                    else if (['DEPLOYED'].includes(sUpper)) statusClass = 'bg-blue-100 text-blue-800';
-                    else if (['IN PROGRESS', 'IN-PROGRESS'].includes(sUpper)) statusClass = 'bg-amber-100 text-amber-800';
-                    else if (['WONT FIX', 'WON\'T FIX'].includes(sUpper)) statusClass = 'bg-rose-100 text-rose-800';
+                    if (['CLOSED', 'DONE', 'RESOLVED', 'FIXED'].includes(sUpper)) statusClass = 'status-pill-success';
+                    else if (['DEPLOYED'].includes(sUpper)) statusClass = 'status-pill-info';
+                    else if (['IN PROGRESS', 'IN-PROGRESS'].includes(sUpper)) statusClass = 'status-pill-warning';
+                    else if (['WONT FIX', 'WON\'T FIX'].includes(sUpper)) statusClass = 'status-pill-danger';
+                    const ticketUrl = resolveJiraTicketBrowseUrl(row.key);
+                    const keyCellHtml = ticketUrl
+                        ? '<a href="' + ticketUrl + '" target="_blank" rel="noopener noreferrer" class="font-mono font-bold text-indigo-600 hover:underline inline-flex items-center gap-1">' + (row.key || 'N/A') + '<i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-60" aria-hidden="true"></i></a>'
+                        : '<span class="font-mono font-bold text-indigo-600">' + (row.key || 'N/A') + '</span>';
 
-                    tr.innerHTML = '<td class="px-4 py-3 font-bold text-indigo-600 whitespace-nowrap">' + (row.key || 'N/A') + '</td><td class="px-4 py-3 whitespace-nowrap"><span class="bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded text-[11px] font-bold">[' + row.tags + ']</span></td><td class="px-4 py-3 max-w-md truncate font-medium">' + row.summary + '</td><td class="px-4 py-3 whitespace-nowrap"><span class="text-white text-[10px] font-bold px-2 py-1 rounded" style="background-color: ' + pColor + '">' + row.priority + '</span></td><td class="px-4 py-3 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-[11px] font-bold ' + statusClass + '">' + row.status + '</span></td><td class="px-4 py-3 whitespace-nowrap font-medium text-slate-600">' + row.assignee + '</td>';
+                    tr.innerHTML = '<td class="px-4 py-3 whitespace-nowrap">' + keyCellHtml + '</td><td class="px-4 py-3 whitespace-nowrap"><span class="bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded text-[11px] font-bold">[' + row.tags + ']</span></td><td class="px-4 py-3 max-w-md truncate font-medium">' + row.summary + '</td><td class="px-4 py-3 whitespace-nowrap"><span class="text-white text-[10px] font-bold px-2 py-1 rounded" style="background-color: ' + pColor + '">' + row.priority + '</span></td><td class="px-4 py-3 whitespace-nowrap"><span class="status-pill ' + statusClass + '">' + row.status + '</span></td><td class="px-4 py-3 whitespace-nowrap font-medium text-slate-600">' + row.assignee + '</td>';
                     detailTbody.appendChild(tr);
                 });
             } else {
@@ -5440,6 +5489,16 @@
         setInterval(() => {
             if (document.visibilityState === 'visible') checkLatestDeployVersion(false);
         }, 180000);
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeCreateUpdateReportModal();
+                closeScopeModal();
+                closeTagModal();
+                closeCopyFallbackModal();
+                document.getElementById('malformedTagPopup')?.remove();
+            }
+        });
     </script>
 </body>
 </html>
