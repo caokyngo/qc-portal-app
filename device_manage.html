@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script>
     (function () {
-        // Xóa Service Worker và cache cũ để luôn load bản deploy mới nhất
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.getRegistrations().then(function (regs) {
                 regs.forEach(function (reg) { reg.unregister(); });
@@ -16,7 +15,6 @@
                 keys.forEach(function (k) { window.caches.delete(k); });
             }).catch(function () {});
         }
-        // Dọn dẹp _fresh param cũ nếu còn trên URL (từ bản trước)
         var pageUrl = new URL(window.location.href);
         if (pageUrl.searchParams.has('_fresh')) {
             pageUrl.searchParams.delete('_fresh');
@@ -29,11 +27,9 @@
     <meta http-equiv="Expires" content="0">
     <title>QC Portal - Mượn Thiết Bị</title>
 
-    
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-    <!-- Cảnh báo Tailwind CDN là bình thường, không ảnh hưởng chức năng -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -50,14 +46,13 @@
     </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
+
     <!-- FIREBASE SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 
-    <!-- Cấu hình PWA -->
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#312e81">
+    <meta name="theme-color" content="#0f172a">
     <script>
         try {
             if (localStorage.getItem('qc_portal_theme') === 'dark') document.documentElement.classList.add('dark-mode');
@@ -66,6 +61,9 @@
 
     <script>
         let loggedInUser = null;
+        function isAllowedPortalEmail(email) {
+            return /^[^@\s]+@enotion\.io$/i.test(String(email || '').trim());
+        }
         function decodeJwtResponse(token) {
             let base64Url = token.split('.')[1];
             let base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
@@ -75,21 +73,30 @@
         }
         function handleCredentialResponse(response) {
             const responsePayload = decodeJwtResponse(response.credential);
-            loggedInUser = { name: responsePayload.name, email: responsePayload.email, picture: responsePayload.picture };
+            const email = String(responsePayload.email || '').trim();
+            if (!isAllowedPortalEmail(email)) {
+                if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
+                loggedInUser = null;
+                localStorage.removeItem('jira_google_user');
+                if (typeof updateAuthUI === 'function') updateAuthUI();
+                if (typeof showToast === 'function') {
+                    showToast('Chỉ hỗ trợ @enotion.io', `Tài khoản ${email || 'vừa chọn'} không thuộc tên miền @enotion.io. Vui lòng đăng nhập bằng email công ty.`, true);
+                }
+                return;
+            }
+            loggedInUser = { name: responsePayload.name, email: email, picture: responsePayload.picture };
             localStorage.setItem('jira_google_user', JSON.stringify(loggedInUser));
             if (typeof updateAuthUI === 'function') updateAuthUI();
         }
     </script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-    <!-- Service Worker đã được unregister ở đầu trang để luôn load bản mới nhất -->
-
     <style>
         :root {
-            --surface-bg: #f4f6fb;
+            --surface-bg: #f8fafc;
             --surface-card: #ffffff;
-            --surface-subtle: #f8fafc;
-            --surface-muted: #f1f5f9;
+            --surface-subtle: #f1f5f9;
+            --surface-muted: #e2e8f0;
             --border-default: #e2e8f0;
             --border-strong: #cbd5e1;
             --text-primary: #0f172a;
@@ -97,6 +104,11 @@
             --text-muted: #64748b;
             --accent-primary: #4f46e5;
             --accent-soft: #eef2ff;
+            --badge-success-bg: #ecfdf5; --badge-success-text: #047857; --badge-success-border: #a7f3d0;
+            --badge-warning-bg: #fffbeb; --badge-warning-text: #b45309; --badge-warning-border: #fde68a;
+            --badge-danger-bg: #fef2f2;  --badge-danger-text: #b91c1c;  --badge-danger-border: #fecaca;
+            --badge-neutral-bg: #f1f5f9; --badge-neutral-text: #475569; --badge-neutral-border: #e2e8f0;
+            --row-hover: #f8fafc;
         }
         html.dark-mode {
             --surface-bg: #0b1120;
@@ -110,6 +122,11 @@
             --text-muted: #94a3b8;
             --accent-primary: #6366f1;
             --accent-soft: rgba(99, 102, 241, 0.16);
+            --badge-success-bg: rgba(16, 185, 129, 0.14); --badge-success-text: #6ee7b7; --badge-success-border: rgba(16, 185, 129, 0.3);
+            --badge-warning-bg: rgba(245, 158, 11, 0.14); --badge-warning-text: #fcd34d; --badge-warning-border: rgba(245, 158, 11, 0.3);
+            --badge-danger-bg: rgba(239, 68, 68, 0.14);   --badge-danger-text: #fca5a5;  --badge-danger-border: rgba(239, 68, 68, 0.3);
+            --badge-neutral-bg: rgba(148, 163, 184, 0.14); --badge-neutral-text: #cbd5e1; --badge-neutral-border: rgba(148, 163, 184, 0.25);
+            --row-hover: rgba(99, 102, 241, 0.08);
         }
 
         body {
@@ -125,19 +142,28 @@
         .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.55); }
 
-        .travel-marquee { width: 100%; max-width: 440px; overflow: hidden; mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent); -webkit-mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent); }
-        .travel-marquee-track { display: flex; width: max-content; animation: travel-marquee-scroll 22s linear infinite; will-change: transform; }
-        .travel-marquee:hover .travel-marquee-track { animation-play-state: paused; }
-        .travel-marquee-group { display: flex; flex-grow: 0; flex-shrink: 0; align-items: center; padding-right: 2.5rem; gap: 2.5rem; }
-        .travel-marquee-message { display: inline-flex; align-items: center; gap: 0.45rem; white-space: nowrap; font-size: 13px; font-weight: 600; letter-spacing: 0.1px; line-height: 1.5; color: #d97706; }
-        .travel-marquee-message i { color: #ea580c; font-size: 13px; }
-        .travel-marquee-count { font-size: 14px; font-weight: 800; color: #c2410c; padding: 0 2px; }
-        @keyframes travel-marquee-scroll { to { transform: translateX(-50%); } }
-        .soft-text { letter-spacing: 0.1px; }
-        @media (prefers-reduced-motion: reduce) { .travel-marquee-track { animation: none; } }
+        .semantic-badge {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 3px 9px; border-radius: 6px; font-size: 11px; font-weight: 600;
+            border: 1px solid transparent; white-space: nowrap;
+        }
+        .badge-success { background: var(--badge-success-bg); color: var(--badge-success-text); border-color: var(--badge-success-border); }
+        .badge-warning { background: var(--badge-warning-bg); color: var(--badge-warning-text); border-color: var(--badge-warning-border); }
+        .badge-danger  { background: var(--badge-danger-bg);  color: var(--badge-danger-text);  border-color: var(--badge-danger-border); }
+        .badge-neutral { background: var(--badge-neutral-bg); color: var(--badge-neutral-text); border-color: var(--badge-neutral-border); }
 
-        html.dark-mode body, html.dark-mode main, html.dark-mode .bg-slate-50, html.dark-mode [class~="bg-slate-50/70"], html.dark-mode [class~="bg-slate-50/90"] { background-color: var(--surface-bg) !important; color: var(--text-primary) !important; }
-        html.dark-mode .bg-white, html.dark-mode [class~="bg-white/90"], html.dark-mode [class~="bg-white/80"] { background-color: var(--surface-card) !important; }
+        .portal-table tbody tr { transition: background-color 150ms ease; border-bottom: 1px solid var(--border-default); }
+        .portal-table tbody tr:hover { background-color: var(--row-hover); }
+
+        .kpi-card { transition: border-color 150ms ease, background-color 150ms ease; }
+        .kpi-card.is-selected { border-color: var(--accent-primary) !important; box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.18); }
+
+        @keyframes toastSlideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .toast-enter { animation: toastSlideIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @media (prefers-reduced-motion: reduce) { .toast-enter { animation: none; } }
+
+        html.dark-mode body, html.dark-mode main, html.dark-mode .bg-slate-50, html.dark-mode [class~="bg-slate-50/70"], html.dark-mode [class~="bg-slate-50/50"] { background-color: var(--surface-bg) !important; color: var(--text-primary) !important; }
+        html.dark-mode .bg-white { background-color: var(--surface-card) !important; }
         html.dark-mode .bg-slate-100, html.dark-mode .bg-slate-200 { background-color: var(--surface-muted) !important; }
         html.dark-mode .text-slate-900, html.dark-mode .text-slate-800, html.dark-mode .text-slate-700 { color: var(--text-primary) !important; }
         html.dark-mode .text-slate-600, html.dark-mode .text-slate-500 { color: var(--text-secondary) !important; }
@@ -146,111 +172,99 @@
         html.dark-mode input:not([type="checkbox"]):not([type="radio"]), html.dark-mode select { background-color: #0f172a !important; color: var(--text-primary) !important; border-color: var(--border-strong) !important; color-scheme: dark; }
         html.dark-mode input::placeholder { color: var(--text-muted) !important; }
         html.dark-mode .bg-indigo-50, html.dark-mode .bg-indigo-100 { background-color: var(--accent-soft) !important; }
-        html.dark-mode .border-indigo-200 { border-color: rgba(99, 102, 241, 0.32) !important; }
+        html.dark-mode .border-indigo-100, html.dark-mode .border-indigo-200 { border-color: rgba(99, 102, 241, 0.32) !important; }
         html.dark-mode .text-indigo-900, html.dark-mode .text-indigo-800, html.dark-mode .text-indigo-700 { color: #c7d2fe !important; }
         html.dark-mode .text-indigo-600 { color: #a5b4fc !important; }
+        html.dark-mode .text-emerald-800, html.dark-mode .text-emerald-700 { color: #6ee7b7 !important; }
         html.dark-mode .hover\:bg-slate-100:hover, html.dark-mode .hover\:bg-slate-200:hover { background-color: #26334d !important; }
+        html.dark-mode .hover\:bg-indigo-50:hover { background-color: rgba(99, 102, 241, 0.2) !important; }
         html.dark-mode #themeToggleBtn { background-color: var(--surface-muted); color: #fbbf24; border-color: var(--border-strong); }
-        html.dark-mode .travel-marquee-message { color: #fbbf24; }
-        html.dark-mode .travel-marquee-message i, html.dark-mode .travel-marquee-count { color: #f59e0b; }
         html.dark-mode table thead { background-color: #192338 !important; }
-        html.dark-mode table tbody tr { border-color: var(--border-default) !important; }
     </style>
 </head>
-
-<!-- BACKGROUND DÀNH CHO TOÀN BỘ TRANG -->
 <body class="bg-slate-50 text-slate-800 font-sans h-screen w-full flex overflow-hidden relative">
 
-    <!-- OVERLAY ĐEN CHO MOBILE KHI MỞ MENU -->
+    <!-- TOAST CONTAINER -->
+    <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-[100] flex flex-col gap-2.5 pointer-events-none" aria-live="polite"></div>
+
+    <!-- OVERLAY MOBILE -->
     <div id="sidebarOverlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/60 z-40 hidden md:hidden backdrop-blur-sm transition-opacity opacity-0"></div>
 
-    <!-- ================= SIDEBAR MENU RESPONSIVE ================= -->
-    <aside id="mainSidebar" class="fixed md:relative top-0 left-0 h-screen w-[280px] md:w-[264px] text-white flex flex-col flex-shrink-0 shadow-2xl z-50 transition-transform duration-300 -translate-x-full md:translate-x-0 bg-cover bg-center bg-no-repeat border-r border-slate-900/20"
-           style="background-image: linear-gradient(180deg, rgba(15, 23, 42, 0.82) 0%, rgba(17, 24, 39, 0.88) 55%, rgba(30, 27, 75, 0.92) 100%), url('./trungkhanh.jpg');">
-        
-        <div class="h-[68px] flex items-center justify-between px-5 border-b border-white/10 bg-slate-950/30 backdrop-blur-md">
+    <!-- ================= UNIFIED SIDEBAR ================= -->
+    <aside id="mainSidebar" class="fixed md:relative top-0 left-0 h-screen w-[264px] bg-slate-950 text-white flex flex-col flex-shrink-0 z-50 transition-transform duration-200 -translate-x-full md:translate-x-0 border-r border-slate-800/80">
+        <div class="h-16 flex items-center justify-between px-5 border-b border-slate-800/80">
             <div class="flex items-center gap-3 min-w-0">
-                <div class="w-9 h-9 rounded-lg bg-indigo-500/25 border border-indigo-400/30 flex items-center justify-center shrink-0">
-                    <i class="fa-solid fa-square-poll-vertical text-indigo-300 text-lg" aria-hidden="true"></i>
+                <div class="w-9 h-9 rounded-lg bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-square-poll-vertical text-indigo-400 text-base" aria-hidden="true"></i>
                 </div>
                 <div class="min-w-0">
                     <h1 class="text-base font-extrabold tracking-tight leading-tight text-white">QC Portal</h1>
-                    <p class="text-slate-300 text-[11px] font-medium tracking-wide truncate">Report &amp; Device Tool</p>
+                    <p class="text-slate-400 text-[11px] font-medium tracking-wide truncate">Report &amp; Device Tool</p>
                 </div>
             </div>
-            <button type="button" onclick="toggleSidebar()" aria-label="Đóng menu" class="md:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg text-white/75 hover:text-white hover:bg-white/10 transition focus:outline-none focus:ring-2 focus:ring-indigo-400"><i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
+            <button type="button" onclick="toggleSidebar()" aria-label="Đóng menu" class="md:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">
+                <i class="fa-solid fa-xmark text-base" aria-hidden="true"></i>
+            </button>
         </div>
 
-        <nav aria-label="Điều hướng chính" class="flex flex-col gap-1.5 p-3.5 overflow-y-auto flex-1 bg-transparent custom-scrollbar">
-            <span class="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Workspace</span>
-            <a href="index" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-medium rounded-xl transition border border-transparent hover:border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white backdrop-blur-sm">
-                <i class="fa-solid fa-chart-line w-5 text-center text-base text-slate-300" aria-hidden="true"></i> <span>Báo Cáo Daily</span>
+        <nav aria-label="Điều hướng chính" class="flex flex-col gap-1 p-3 overflow-y-auto flex-1 custom-scrollbar">
+            <span class="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">Workspace</span>
+            <a href="index" class="whitespace-nowrap flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition text-slate-300 hover:text-white hover:bg-slate-800/80">
+                <i class="fa-solid fa-chart-line w-5 text-center text-sm text-slate-400" aria-hidden="true"></i> <span>Báo Cáo Daily</span>
             </a>
-            <a href="task-progress.html" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-medium rounded-xl transition border border-transparent hover:border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white backdrop-blur-sm">
-                <i class="fa-solid fa-chart-column w-5 text-center text-base text-slate-300" aria-hidden="true"></i>
-                <span>Tạo/xem sheet report</span>
+            <a href="task-progress" class="whitespace-nowrap flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition text-slate-300 hover:text-white hover:bg-slate-800/80">
+                <i class="fa-solid fa-chart-column w-5 text-center text-sm text-slate-400" aria-hidden="true"></i> <span>Tạo/xem sheet report</span>
             </a>
-            <span class="px-3 pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Thiết bị</span>
-            <!-- NÚT ACTIVE TRANG NÀY -->
-            <a href="device_manage" aria-current="page" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-semibold rounded-xl transition border border-indigo-400/40 bg-indigo-600/80 hover:bg-indigo-500/85 text-white backdrop-blur-md shadow-sm relative">
-                <span class="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-indigo-200" aria-hidden="true"></span>
-                <i class="fa-solid fa-mobile-screen-button w-5 text-center text-base text-indigo-100" aria-hidden="true"></i> <span>Mượn Device</span>
+            <span class="px-3 pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">Thiết bị</span>
+            <a href="device_manage" aria-current="page" class="whitespace-nowrap flex items-center gap-3 px-3 py-2.5 text-sm font-semibold rounded-lg transition bg-indigo-600 text-white shadow-sm relative">
+                <span class="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-indigo-200" aria-hidden="true"></span>
+                <i class="fa-solid fa-mobile-screen-button w-5 text-center text-sm text-indigo-100" aria-hidden="true"></i> <span>Mượn Device</span>
             </a>
-            <a href="device_info" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-medium rounded-xl transition border border-transparent hover:border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white backdrop-blur-sm">
-                <i class="fa-solid fa-circle-info w-5 text-center text-base text-slate-300" aria-hidden="true"></i> <span>Thông tin Device</span>
+            <a href="device_info" class="whitespace-nowrap flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition text-slate-300 hover:text-white hover:bg-slate-800/80">
+                <i class="fa-solid fa-circle-info w-5 text-center text-sm text-slate-400" aria-hidden="true"></i> <span>Thông tin Device</span>
             </a>
         </nav>
     </aside>
 
     <!-- ================= MAIN CONTENT ================= -->
     <div class="flex-1 min-w-0 flex flex-col h-full overflow-hidden bg-slate-50 relative">
-        <header class="bg-white text-slate-800 border-b border-slate-200 z-30 md:z-40 px-4 md:px-6 flex justify-between items-center h-[68px] min-h-[68px] relative">
-            <div class="flex items-center gap-2.5 flex-1 min-w-0">
-                <button type="button" onclick="toggleSidebar()" aria-label="Mở menu điều hướng" class="md:hidden w-10 h-10 inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"><i class="fa-solid fa-bars text-lg" aria-hidden="true"></i></button>
-                <h2 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 hidden sm:block truncate">Mượn/Trả Thiết Bị</h2>
-                <h2 class="text-base font-bold tracking-tight text-slate-900 sm:hidden truncate">Mượn Máy</h2>
-                <button type="button" id="themeToggleBtn" data-theme-toggle onclick="togglePortalDarkMode()" aria-label="Bật chế độ tối" aria-pressed="false" title="Bật chế độ tối" class="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        <header class="bg-white text-slate-800 border-b border-slate-200 z-30 px-4 md:px-6 flex justify-between items-center h-16 min-h-[64px]">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <button type="button" onclick="toggleSidebar()" aria-label="Mở menu điều hướng" class="md:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-slate-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition">
+                    <i class="fa-solid fa-bars text-base" aria-hidden="true"></i>
+                </button>
+                <h2 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">Mượn / Trả Thiết Bị</h2>
+                <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold badge-success" title="Dữ liệu đồng bộ thời gian thực qua Firebase">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true"></span>
+                    Live Sync
+                </span>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+                <button type="button" id="themeToggleBtn" data-theme-toggle onclick="togglePortalDarkMode()" aria-label="Bật chế độ tối" aria-pressed="false" title="Chuyển chế độ màu" class="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 cursor-pointer transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
                     <i class="fa-solid fa-moon text-sm" aria-hidden="true"></i>
                 </button>
-            </div>
 
-            <!-- Thông báo đếm ngược -->
-            <div class="hidden lg:flex flex-1 min-w-0 justify-center items-center">
-                <div class="w-full max-w-[440px] px-3.5 py-1.5 rounded-full bg-slate-50/90 border border-slate-200/80 cursor-default">
-                    <div class="travel-marquee">
-                        <div class="travel-marquee-track">
-                            <div class="travel-marquee-group">
-                                <span class="travel-marquee-message soft-text"><i class="fa-solid fa-sun" aria-hidden="true"></i> Have a good day ☀️</span>
-                                <span class="travel-marquee-message soft-text"><i class="fa-solid fa-bell" aria-hidden="true"></i> Nhớ bấm trả device vào cuối ngày nha cả nhà 📱</span>
-                            </div>
-                            <div class="travel-marquee-group" aria-hidden="true">
-                                <span class="travel-marquee-message soft-text"><i class="fa-solid fa-sun" aria-hidden="true"></i> Have a good day ☀️</span>
-                                <span class="travel-marquee-message soft-text"><i class="fa-solid fa-bell" aria-hidden="true"></i> Nhớ bấm trả device vào cuối ngày nha cả nhà 📱</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="flex-1 flex justify-end items-center gap-3">
-                <div id="authSection" class="relative flex items-center min-h-[40px]">
-                    <div id="g_id_onload" data-client_id="149310433677-uvpoilv41na98qdjlj58cpmfl8u9946e.apps.googleusercontent.com" data-callback="handleCredentialResponse" data-auto_prompt="false"></div>
-                    <div id="loginOption" class="relative cursor-pointer flex items-center gap-2 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-200 transition overflow-hidden h-10">
-                        <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="w-6 h-6 rounded-full border border-slate-300 bg-white object-cover" alt="Guest">
+                <div id="authSection" class="relative flex items-center min-h-[36px]">
+                    <div id="g_id_onload" data-client_id="149310433677-uvpoilv41na98qdjlj58cpmfl8u9946e.apps.googleusercontent.com" data-hd="enotion.io" data-callback="handleCredentialResponse" data-auto_prompt="false"></div>
+                    <div id="loginOption" class="relative cursor-pointer flex items-center gap-2 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-200 transition overflow-hidden h-9">
+                        <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="w-5 h-5 rounded-full border border-slate-300 bg-white object-cover" alt="Guest">
                         <span class="text-slate-700 font-semibold text-xs hidden sm:block">Đăng nhập</span>
                         <div class="absolute inset-0 z-10 opacity-[0.01] flex items-center justify-center cursor-pointer">
                             <div class="g_id_signin" data-type="standard" data-size="large" data-theme="outline" data-text="sign_in_with" data-shape="rectangular" data-logo_alignment="left"></div>
                         </div>
                     </div>
-                    <div id="userProfileBtn" class="hidden relative cursor-pointer flex items-center gap-2 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-200 transition h-10" onclick="document.getElementById('userDropdown').classList.toggle('hidden')">
-                        <img id="userAvatar" src="" class="w-6 h-6 rounded-full border border-slate-300 bg-white object-cover" alt="Avatar">
-                        <span id="userNameDisplay" class="text-slate-700 font-semibold text-xs hidden sm:block max-w-[120px] truncate"></span>
-                        <i class="fa-solid fa-caret-down text-slate-500 text-xs" aria-hidden="true"></i>
-                        <div id="userDropdown" class="hidden absolute right-0 top-full mt-2 w-48 bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden z-50">
-                            <button type="button" onclick="handleLogout()" class="w-full flex items-center gap-2.5 px-4 py-3 text-left text-rose-600 hover:bg-rose-50 text-xs font-semibold transition">
-                                <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Đăng xuất
-                            </button>
+                    <button type="button" id="userProfileBtn" aria-label="Tài khoản người dùng" aria-haspopup="true" aria-expanded="false" aria-controls="userDropdown" class="hidden relative cursor-pointer inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-200 hover:border-indigo-400 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" onclick="toggleUserDropdown(event)">
+                        <img id="userAvatar" src="" class="w-9 h-9 rounded-full bg-white object-cover" alt="Avatar">
+                    </button>
+                    <div id="userDropdown" role="menu" class="hidden absolute right-0 top-full mt-2 w-52 bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden z-50">
+                        <div class="px-4 py-2.5 border-b border-slate-100">
+                            <p id="userNameDisplay" class="text-xs font-bold text-slate-800 truncate"></p>
+                            <p id="userEmailDisplay" class="text-[11px] text-slate-500 truncate"></p>
                         </div>
+                        <button type="button" role="menuitem" onclick="handleLogout()" class="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-rose-600 hover:bg-rose-50 text-xs font-semibold cursor-pointer transition">
+                            <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Đăng xuất
+                        </button>
                     </div>
                 </div>
             </div>
@@ -258,107 +272,145 @@
 
         <main class="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-50 relative z-0 custom-scrollbar">
             <div class="w-full mx-auto 2xl:max-w-[1600px] space-y-5">
+
+                <!-- 3 KPI CARDS TỔNG QUAN KHO MÁY -->
+                <section class="grid grid-cols-1 sm:grid-cols-3 gap-4" aria-label="Tổng quan trạng thái thiết bị">
+                    <button type="button" id="kpiCardAvailable" onclick="setLogFilterMode('all')" class="kpi-card text-left bg-white p-4 rounded-xl border border-slate-200 flex items-center justify-between gap-3 hover:border-emerald-400 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                        <div>
+                            <p class="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Sẵn sàng mượn</p>
+                            <p id="kpiAvailableCount" class="mt-1 text-2xl font-extrabold text-emerald-600 tabular-nums">0</p>
+                        </div>
+                        <div class="w-10 h-10 shrink-0 rounded-xl badge-success flex items-center justify-center text-base">
+                            <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                        </div>
+                    </button>
+
+                    <button type="button" id="kpiCardBorrowed" onclick="setLogFilterMode(logFilterMode === 'unreturned' ? 'all' : 'unreturned')" class="kpi-card text-left bg-white p-4 rounded-xl border border-slate-200 flex items-center justify-between gap-3 hover:border-amber-400 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                        <div>
+                            <p class="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Đang được mượn</p>
+                            <p id="kpiBorrowedCount" class="mt-1 text-2xl font-extrabold text-amber-600 tabular-nums">0</p>
+                        </div>
+                        <div class="w-10 h-10 shrink-0 rounded-xl badge-warning flex items-center justify-center text-base">
+                            <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i>
+                        </div>
+                    </button>
+
+                    <button type="button" id="kpiCardOverdue" onclick="setLogFilterMode(logFilterMode === 'overdue' ? 'all' : 'overdue')" class="kpi-card text-left bg-white p-4 rounded-xl border border-slate-200 flex items-center justify-between gap-3 hover:border-rose-400 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                        <div>
+                            <p class="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Chưa trả quá ngày</p>
+                            <p id="kpiOverdueCount" class="mt-1 text-2xl font-extrabold text-rose-600 tabular-nums">0</p>
+                        </div>
+                        <div class="w-10 h-10 shrink-0 rounded-xl badge-danger flex items-center justify-center text-base">
+                            <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+                        </div>
+                    </button>
+                </section>
+
                 <!-- KHUNG ĐĂNG KÍ MƯỢN THIẾT BỊ -->
-                <section class="relative z-40 bg-white rounded-xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-5 w-full">
-                    <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+                <section class="relative z-40 bg-white rounded-xl border border-slate-200 p-5 space-y-4 w-full">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
                         <div class="flex items-center gap-2.5">
                             <div class="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center">
-                                <i class="fa-solid fa-hand-holding-hand text-base" aria-hidden="true"></i>
+                                <i class="fa-solid fa-hand-holding-hand text-sm" aria-hidden="true"></i>
                             </div>
                             <div>
-                                <h2 class="text-base font-bold text-slate-900">Đăng Ký Mượn Thiết Bị</h2>
-                                <p class="text-xs text-slate-500">Chọn thiết bị và xác nhận thông tin người mượn.</p>
+                                <h2 class="text-sm sm:text-base font-bold text-slate-900">Đăng Ký Mượn Thiết Bị</h2>
+                                <p class="text-xs text-slate-500">Nhớ bấm trả thiết bị vào cuối ngày để đồng bộ kho máy cho team.</p>
                             </div>
                         </div>
+                        <span id="borrowAuthHint" class="hidden semantic-badge badge-warning">
+                            <i class="fa-solid fa-lock" aria-hidden="true"></i> Đăng nhập @enotion.io để mượn máy
+                        </span>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
                         <div>
                             <div class="h-5 mb-1.5 flex items-center"><label for="borrowerNameInput" class="text-xs font-semibold text-slate-700">Tên Người Mượn <span class="text-rose-500">*</span></label></div>
                             <input type="text" id="borrowerNameInput" placeholder="VD: Tuan - Dev..." class="w-full h-10 bg-slate-50/50 border border-slate-200 text-slate-800 font-semibold text-xs sm:text-sm rounded-lg px-3 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition">
-                            <p class="text-[11px] text-slate-500 mt-1.5"><i class="fa-solid fa-pen mr-1 text-[10px]" aria-hidden="true"></i>Sửa thành tên của Dev nếu log hộ</p>
+                            <p class="text-[11px] text-slate-500 mt-1.5"><i class="fa-solid fa-pen mr-1 text-[10px]" aria-hidden="true"></i>Sửa thành tên Dev nếu log hộ</p>
                         </div>
 
                         <div>
-                            <div class="h-5 mb-1.5 flex items-center"><label for="deviceTypeSelect" class="text-xs font-semibold text-slate-700">Phân Loại Device</label></div>
+                            <div class="h-5 mb-1.5 flex items-center"><label for="deviceTypeSelect" class="text-xs font-semibold text-slate-700">Lọc theo Hiệu năng</label></div>
                             <select id="deviceTypeSelect" onchange="filterDeviceDropdown()" class="w-full h-10 bg-slate-50/50 border border-slate-200 text-slate-800 font-medium text-xs sm:text-sm rounded-lg px-3 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none cursor-pointer transition">
-                                <option value="ALL">-- Tất cả loại --</option>
+                                <option value="ALL">Tất cả hiệu năng</option>
                             </select>
                         </div>
 
                         <div class="relative w-full">
                             <div class="h-5 mb-1.5 flex justify-between items-center">
                                 <label for="deviceSearchInput" class="text-xs font-semibold text-slate-700">Thiết Bị Mượn <span class="text-rose-500">*</span></label>
-                                <button type="button" onclick="loadDeviceData(true)" class="text-[11px] font-semibold text-indigo-600 hover:underline flex items-center gap-1"><i class="fa-solid fa-rotate text-[10px]" aria-hidden="true"></i>Làm mới</button>
+                                <span id="availableCountLabel" class="text-[11px] font-semibold text-indigo-600 tabular-nums"></span>
                             </div>
                             <div class="relative">
-                                <input type="text" id="deviceSearchInput" onfocus="openDeviceDropdown()" oninput="filterDeviceListUI()" autocomplete="off" placeholder="-- Đang tải danh sách... --" class="w-full h-10 bg-slate-50/50 border border-slate-200 text-slate-800 font-medium text-xs sm:text-sm rounded-lg px-3 pr-8 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition cursor-text">
+                                <input type="text" id="deviceSearchInput" onfocus="openDeviceDropdown()" oninput="filterDeviceListUI()" autocomplete="off" placeholder="Đang tải danh sách..." class="w-full h-10 bg-slate-50/50 border border-slate-200 text-slate-800 font-medium text-xs sm:text-sm rounded-lg px-3 pr-8 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition cursor-text">
                                 <i class="fa-solid fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none" aria-hidden="true"></i>
                             </div>
-                            <div id="deviceDropdownContainer" class="hidden absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-48 overflow-y-auto custom-scrollbar">
+                            <div id="deviceDropdownContainer" class="hidden absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-52 overflow-y-auto custom-scrollbar">
                                 <ul id="deviceListUl" class="text-xs font-medium text-slate-700 py-1 divide-y divide-slate-100"></ul>
                             </div>
                         </div>
 
                         <div>
-                            <div class="h-5 mb-1.5 flex items-center"><label class="text-xs font-semibold text-transparent select-none pointer-events-none hidden md:block">Spacer</label></div>
-                            <button type="button" id="btnSubmitBorrow" disabled onclick="submitBorrowDevice()" class="w-full h-10 inline-flex items-center justify-center gap-2 px-5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                <i class="fa-solid fa-plus" aria-hidden="true"></i> Xác Nhận Mượn
+                            <div class="h-5 mb-1.5 hidden lg:block"></div>
+                            <button type="button" id="btnSubmitBorrow" disabled onclick="submitBorrowDevice()" class="w-full h-10 inline-flex items-center justify-center gap-2 px-5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm cursor-pointer transition disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                                <i class="fa-solid fa-plus" aria-hidden="true"></i> <span id="btnSubmitBorrowText">Đăng nhập để mượn</span>
                             </button>
                         </div>
                     </div>
                 </section>
 
                 <!-- KHUNG NHẬT KÝ MƯỢN TRẢ -->
-                <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden w-full">
-                    <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col justify-between gap-3.5 bg-slate-50/70">
+                <section class="bg-white rounded-xl border border-slate-200 overflow-hidden w-full">
+                    <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-3 bg-slate-50/70">
                         <div class="flex items-center gap-2.5">
                             <i class="fa-solid fa-list-check text-indigo-600 text-base" aria-hidden="true"></i>
                             <h3 class="text-sm sm:text-base font-bold text-slate-800">Nhật Ký Mượn Trả</h3>
                             <span id="logCountBadge" class="text-xs bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold px-2.5 py-0.5 rounded-full tabular-nums">0 lượt</span>
                         </div>
-                        
-                        <div class="flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-3 w-full">
-                            <div class="relative w-full lg:w-80 xl:w-96">
+
+                        <div class="flex flex-wrap lg:flex-nowrap items-center gap-2 w-full lg:w-auto">
+                            <div class="relative flex-1 lg:w-72">
                                 <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none" aria-hidden="true"></i>
-                                <input type="text" id="logSearchInput" oninput="handleLogSearch()" placeholder="Tìm Tên, Thiết bị, Thời gian..." aria-label="Tìm Tên, Thiết bị, Thời gian" class="w-full h-9 pl-8 pr-3 bg-white border border-slate-200 text-slate-700 text-xs font-medium rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition">
+                                <input type="text" id="logSearchInput" oninput="handleLogSearch()" placeholder="Tìm tên, thiết bị, thời gian..." aria-label="Tìm tên, thiết bị, thời gian" class="w-full h-9 pl-8 pr-3 bg-white border border-slate-200 text-slate-700 text-xs font-medium rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition">
                             </div>
 
-                            <div class="flex flex-wrap lg:flex-nowrap items-center gap-2 w-full lg:w-auto">
-                                <button type="button" onclick="exportDeviceLogsToExcel()" class="flex-1 md:flex-none h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> <span class="hidden sm:inline">Xuất Excel</span></button>
-                                <button type="button" id="btnFilterUnreturned" onclick="toggleUnreturnedFilter()" class="flex-1 md:flex-none h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-white border border-slate-200 hover:border-amber-400 text-slate-700 text-xs font-semibold rounded-lg transition"><i class="fa-solid fa-filter text-amber-500" aria-hidden="true"></i> <span id="filterUnreturnedText">Chỉ xem Chưa Trả</span></button>
-                                <button type="button" onclick="loadDeviceData(true)" aria-label="Làm mới dữ liệu nhật ký" class="flex-1 md:flex-none h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold rounded-lg transition" title="Làm mới dữ liệu nhật ký"><i class="fa-solid fa-rotate" aria-hidden="true"></i> <span class="sm:hidden">Làm Mới</span></button>
-                            </div>
+                            <button type="button" id="btnFilterUnreturned" onclick="setLogFilterMode(logFilterMode === 'unreturned' ? 'all' : 'unreturned')" class="h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-white border border-slate-200 hover:border-amber-400 text-slate-700 text-xs font-semibold rounded-lg cursor-pointer transition">
+                                <i class="fa-solid fa-filter text-amber-500" aria-hidden="true"></i> <span id="filterUnreturnedText">Chưa trả</span>
+                            </button>
+                            <button type="button" onclick="exportDeviceLogsToExcel()" class="h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm cursor-pointer transition">
+                                <i class="fa-solid fa-file-excel" aria-hidden="true"></i> <span class="hidden sm:inline">Xuất Excel</span>
+                            </button>
                         </div>
                     </div>
 
-                    <div class="overflow-x-auto min-h-[400px] custom-scrollbar">
-                        <table class="w-full text-xs text-left text-slate-700 min-w-[700px]">
+                    <div class="overflow-x-auto min-h-[380px] custom-scrollbar">
+                        <table class="portal-table w-full text-xs text-left text-slate-700 min-w-[720px]">
                             <thead class="text-[11px] text-slate-600 uppercase tracking-wider bg-slate-100 sticky top-0 border-b border-slate-200 font-bold z-10">
                                 <tr>
-                                    <th class="px-5 py-3.5">Thời Gian Mượn</th>
-                                    <th class="px-5 py-3.5">Tên Người Mượn</th>
-                                    <th class="px-5 py-3.5">Thiết Bị Mượn</th>
-                                    <th class="px-5 py-3.5">Trạng Thái</th>
-                                    <th class="px-5 py-3.5">Giờ Trả</th>
-                                    <th class="px-5 py-3.5 text-right">Thao Tác</th>
+                                    <th class="px-5 py-3">Thời Gian Mượn</th>
+                                    <th class="px-5 py-3">Tên Người Mượn</th>
+                                    <th class="px-5 py-3">Thiết Bị Mượn</th>
+                                    <th class="px-5 py-3">Trạng Thái</th>
+                                    <th class="px-5 py-3">Giờ Trả</th>
+                                    <th class="px-5 py-3 text-right">Thao Tác</th>
                                 </tr>
                             </thead>
-                            <tbody id="deviceLogTableBody" class="divide-y divide-slate-200 font-medium">
-                                <tr><td colspan="6" class="text-center py-10 text-slate-500 font-medium text-sm">Đang tải dữ liệu mượn thiết bị...</td></tr>
+                            <tbody id="deviceLogTableBody" class="font-medium">
+                                <tr><td colspan="6" class="text-center py-12 text-slate-400 text-sm">Đang tải dữ liệu mượn thiết bị...</td></tr>
                             </tbody>
                         </table>
                     </div>
 
                     <!-- Pagination -->
-                    <div class="p-4 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs">
+                    <div class="p-4 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs">
                         <div class="text-slate-600 font-medium tabular-nums">
                             Hiển thị <span id="pageRangeText" class="font-bold text-slate-900">0 - 0</span> / <span id="totalLogsText" class="font-bold text-slate-900">0</span> lượt
                         </div>
                         <div class="flex items-center gap-2">
-                            <button type="button" id="btnPrevPage" onclick="changeDevicePage(-1)" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 transition"><i class="fa-solid fa-chevron-left mr-1" aria-hidden="true"></i> Trước</button>
+                            <button type="button" id="btnPrevPage" onclick="changeDevicePage(-1)" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition"><i class="fa-solid fa-chevron-left mr-1" aria-hidden="true"></i> Trước</button>
                             <span class="font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-lg tabular-nums"><span id="currentPageText">1</span> / <span id="totalPagesText">1</span></span>
-                            <button type="button" id="btnNextPage" onclick="changeDevicePage(1)" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 transition">Sau <i class="fa-solid fa-chevron-right ml-1" aria-hidden="true"></i></button>
+                            <button type="button" id="btnNextPage" onclick="changeDevicePage(1)" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition">Sau <i class="fa-solid fa-chevron-right ml-1" aria-hidden="true"></i></button>
                         </div>
                     </div>
                 </section>
@@ -366,25 +418,49 @@
         </main>
     </div>
 
-    <!-- Modal Loading -->
-    <div id="loadingModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="status" aria-live="polite">
-        <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-xs overflow-hidden p-7 text-center space-y-4">
-            <div class="w-14 h-14 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center mx-auto text-2xl border border-indigo-100"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i></div>
-            <div><h3 class="text-base font-bold text-slate-800">Đang tải dữ liệu...</h3><p class="text-xs text-slate-500 mt-1">Đồng bộ Firebase...</p></div>
-        </div>
-    </div>
-
-    <!-- Modal Alert -->
-    <div id="customAlertModal" class="hidden fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="customAlertTitle">
-        <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-sm overflow-hidden p-7 text-center space-y-4">
-            <div id="customAlertIcon" class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></div>
-            <h3 class="text-lg font-bold text-slate-800" id="customAlertTitle">Thành công!</h3>
-            <p class="text-sm text-slate-600 font-medium" id="customAlertMessage">Đã thực hiện xong thao tác.</p>
-            <button type="button" onclick="closeModal('customAlertModal')" class="w-full px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm transition mt-2">OK</button>
+    <!-- Custom Confirm Modal for Return Device -->
+    <div id="confirmReturnModal" onclick="if (event.target === this) closeReturnConfirmModal()" class="hidden fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="confirmReturnTitle">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-sm overflow-hidden p-6 space-y-4">
+            <div class="flex items-start gap-3.5">
+                <div class="w-10 h-10 rounded-full badge-success flex items-center justify-center shrink-0 text-base">
+                    <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                </div>
+                <div class="min-w-0">
+                    <h3 id="confirmReturnTitle" class="text-base font-bold text-slate-900">Xác nhận trả thiết bị</h3>
+                    <p id="confirmReturnMessage" class="text-xs text-slate-600 mt-1 leading-relaxed"></p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeReturnConfirmModal()" class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg cursor-pointer transition">Hủy</button>
+                <button type="button" id="confirmReturnActionBtn" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg cursor-pointer transition">Xác nhận trả</button>
+            </div>
         </div>
     </div>
 
     <script>
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function showToast(title, message, isError = false) {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = `toast-enter flex items-start gap-3 p-3.5 bg-white rounded-xl shadow-lg border border-slate-200 border-l-4 ${isError ? 'border-l-rose-500' : 'border-l-emerald-500'} pointer-events-auto w-full sm:w-auto sm:min-w-[300px] max-w-sm`;
+            const iconClass = isError ? 'badge-danger' : 'badge-success';
+            const iconName = isError ? 'fa-triangle-exclamation' : 'fa-check';
+            toast.innerHTML = `
+                <div class="mt-0.5 ${iconClass} rounded-full w-6 h-6 flex items-center justify-center shrink-0"><i class="fa-solid ${iconName} text-[11px]" aria-hidden="true"></i></div>
+                <div class="flex-1 min-w-0">
+                    <h4 class="text-xs font-bold text-slate-900">${escapeHtml(title)}</h4>
+                    <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">${escapeHtml(message)}</p>
+                </div>
+                <button type="button" onclick="this.parentElement.remove()" aria-label="Đóng thông báo" class="text-slate-400 hover:text-slate-600 cursor-pointer"><i class="fa-solid fa-xmark text-xs" aria-hidden="true"></i></button>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => { if (toast.parentElement) toast.remove(); }, 3500);
+        }
+
         function updatePortalThemeBtn() {
             const isDark = document.documentElement.classList.contains('dark-mode');
             const btn = document.getElementById('themeToggleBtn');
@@ -399,8 +475,6 @@
             try { localStorage.setItem('qc_portal_theme', isDark ? 'dark' : 'light'); } catch (e) {}
             updatePortalThemeBtn();
         }
-        document.addEventListener('DOMContentLoaded', updatePortalThemeBtn);
-        // JS ẨN/HIỆN SIDEBAR MOBILE
         function toggleSidebar() {
             const sidebar = document.getElementById('mainSidebar');
             const overlay = document.getElementById('sidebarOverlay');
@@ -411,12 +485,19 @@
             } else {
                 sidebar.classList.add('-translate-x-full');
                 overlay.classList.add('opacity-0');
-                setTimeout(() => overlay.classList.add('hidden'), 300);
+                setTimeout(() => overlay.classList.add('hidden'), 200);
             }
+        }
+        function toggleUserDropdown(event) {
+            event.stopPropagation();
+            const dropdown = document.getElementById('userDropdown');
+            const btn = document.getElementById('userProfileBtn');
+            const open = dropdown.classList.contains('hidden');
+            dropdown.classList.toggle('hidden', !open);
+            btn.setAttribute('aria-expanded', String(open));
         }
 
         const DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1522191984020684830/z2Y75Ncd-Ocn0PGWEWrD0_amVNnua5KGdUVxXuHIPSPyIvRv6TmPsDit2ag7gRaHrXID";
-
         const firebaseConfig = {
             apiKey: "AIzaSyBZ72fOBO-VPMDrXBS4E15TN5L7tfcL46s",
             authDomain: "device-manage-d4f5d.firebaseapp.com",
@@ -425,18 +506,6 @@
             messagingSenderId: "747189096859",
             appId: "1:747189096859:web:abcdef..."
         };
-
-        const TARGET_TRIP_DATE = "2026-11-01"; 
-
-        function calculateMondaysLeft() {
-            let today = new Date();
-            let target = new Date(TARGET_TRIP_DATE);
-            let mondaysCount = 0;
-            today.setHours(0,0,0,0); target.setHours(0,0,0,0);
-            let current = new Date(today);
-            while (current <= target) { if (current.getDay() === 1) mondaysCount++; current.setDate(current.getDate() + 1); }
-            document.querySelectorAll('.mondayCountText').forEach(el => { el.innerText = mondaysCount; });
-        }
 
         function sendDiscordNotification(embed) {
             if (!DISCORD_WEBHOOK_URL) return;
@@ -449,7 +518,7 @@
         let fullDeviceListWithTypes = [];
         let currentAvailableDevices = [];
         let deviceLogsData = [];
-        let isOnlyUnreturned = false;
+        let logFilterMode = 'all'; // 'all' | 'unreturned' | 'overdue'
         let currentSearchKeyword = "";
         let currentDevicePage = 1;
         const ITEMS_PER_PAGE = 10;
@@ -465,86 +534,108 @@
             return !!user && RETURN_ALL_USER_IDS.has(getUserIdFromDisplayName(user.name));
         }
 
+        function isLogOverdue(log) {
+            if (String(log.trangThai || '').toLowerCase().includes('đã trả')) return false;
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            if (log.createdAt && typeof log.createdAt.toDate === 'function') {
+                return log.createdAt.toDate() < today;
+            }
+            const m = String(log.thoiGian || '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+            if (m) {
+                const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+                return d < today;
+            }
+            return false;
+        }
+
         function updateAuthUI() {
             const storedUser = localStorage.getItem('jira_google_user');
+            let user = null;
             if (storedUser) {
-                loggedInUser = JSON.parse(storedUser);
+                try {
+                    const parsed = JSON.parse(storedUser);
+                    if (parsed && isAllowedPortalEmail(parsed.email)) user = parsed;
+                    else localStorage.removeItem('jira_google_user');
+                } catch (e) { localStorage.removeItem('jira_google_user'); }
+            }
+            loggedInUser = user;
+            const btnBorrow = document.getElementById('btnSubmitBorrow');
+            const btnBorrowText = document.getElementById('btnSubmitBorrowText');
+            const authHint = document.getElementById('borrowAuthHint');
+
+            if (loggedInUser) {
                 document.getElementById('loginOption').classList.add('hidden');
                 document.getElementById('userProfileBtn').classList.remove('hidden');
-                document.getElementById('userNameDisplay').innerText = loggedInUser.name;
-                document.getElementById('userAvatar').src = loggedInUser.picture;
-                if(document.getElementById('borrowerNameInput')) document.getElementById('borrowerNameInput').value = loggedInUser.name;
-                if(document.getElementById('btnSubmitBorrow')) document.getElementById('btnSubmitBorrow').disabled = false;
-                document.getElementById('userDropdown').classList.add('hidden');
+                document.getElementById('userNameDisplay').innerText = loggedInUser.name || '';
+                document.getElementById('userEmailDisplay').innerText = loggedInUser.email || '';
+                document.getElementById('userAvatar').src = loggedInUser.picture || 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
+                document.getElementById('userProfileBtn').title = loggedInUser.name || loggedInUser.email;
+                if (document.getElementById('borrowerNameInput')) document.getElementById('borrowerNameInput').value = loggedInUser.name;
+                if (btnBorrow) btnBorrow.disabled = false;
+                if (btnBorrowText) btnBorrowText.textContent = 'Xác Nhận Mượn';
+                if (authHint) authHint.classList.add('hidden');
             } else {
-                loggedInUser = null;
                 document.getElementById('loginOption').classList.remove('hidden');
                 document.getElementById('userProfileBtn').classList.add('hidden');
-                if(document.getElementById('borrowerNameInput')) document.getElementById('borrowerNameInput').value = '';
-                if(document.getElementById('btnSubmitBorrow')) document.getElementById('btnSubmitBorrow').disabled = true;
-                document.getElementById('userDropdown').classList.add('hidden');
+                if (document.getElementById('borrowerNameInput')) document.getElementById('borrowerNameInput').value = '';
+                if (btnBorrow) btnBorrow.disabled = true;
+                if (btnBorrowText) btnBorrowText.textContent = 'Đăng nhập để mượn';
+                if (authHint) authHint.classList.remove('hidden');
             }
+            document.getElementById('userDropdown').classList.add('hidden');
             if (deviceLogsData.length > 0) renderPaginatedDeviceLogs();
         }
 
         function handleLogout() {
-            google.accounts.id.disableAutoSelect();
+            if (window.google?.accounts?.id) google.accounts.id.disableAutoSelect();
             localStorage.removeItem('jira_google_user');
             updateAuthUI();
-            showCustomAlert('Đăng xuất', 'Bạn đã đăng xuất tài khoản Google thành công.');
+            showToast('Đăng xuất', 'Bạn đã đăng xuất tài khoản Google thành công.');
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
-            updateAuthUI(); calculateMondaysLeft();
-            document.addEventListener('click', function(event) {
-                const userProfileBtn = document.getElementById('userProfileBtn');
-                const userDropdown = document.getElementById('userDropdown');
-                if (userProfileBtn && userDropdown && !userProfileBtn.contains(event.target)) { userDropdown.classList.add('hidden'); }
-            });
-            document.addEventListener('click', function(event) {
-                const searchInput = document.getElementById('deviceSearchInput');
-                const dropdownContainer = document.getElementById('deviceDropdownContainer');
-                if (searchInput && dropdownContainer && !searchInput.contains(event.target) && !dropdownContainer.contains(event.target)) {
-                    closeDeviceDropdown();
-                    if (searchInput.value !== searchInput.dataset.value) searchInput.value = searchInput.dataset.value || '';
-                }
-            });
-            loadDeviceData(false);
-        });
+        function updateKpiSummary() {
+            const unreturnedLogs = deviceLogsData.filter(r => !String(r.trangThai || '').toLowerCase().includes('đã trả'));
+            const overdueLogs = unreturnedLogs.filter(isLogOverdue);
+            const borrowedSet = new Set(unreturnedLogs.map(r => String(r.thietBi || '').trim()).filter(Boolean));
+            const availableCount = fullDeviceListWithTypes.filter(d => !borrowedSet.has(d.name.trim())).length;
 
-        function loadDeviceData(isManualRefresh = false) {
-            if (!db) { document.getElementById('loadingModal').classList.add('hidden'); return; }
-            if (isManualRefresh) { showCustomAlert('Real-time Sync', 'Đồng bộ dữ liệu thời gian thực đang chạy!'); return; }
-            if (isListenersInitialized) return;
-            document.getElementById('loadingModal').classList.remove('hidden');
-            let initialLoadCounter = 0;
+            document.getElementById('kpiAvailableCount').textContent = availableCount;
+            document.getElementById('kpiBorrowedCount').textContent = unreturnedLogs.length;
+            document.getElementById('kpiOverdueCount').textContent = overdueLogs.length;
+            document.getElementById('availableCountLabel').textContent = `${availableCount} máy sẵn sàng`;
+        }
 
+        function loadDeviceData() {
+            if (!db || isListenersInitialized) return;
             db.collection("devices").onSnapshot((querySnapshot) => {
                 fullDeviceListWithTypes = [];
                 querySnapshot.forEach((doc) => {
                     const data = doc.data();
                     fullDeviceListWithTypes.push({ name: data.name, type: data.type || "Khác", performance: data.performance || "Chưa phân loại" });
                 });
-                renderTypeDropdown(); filterDeviceDropdown();
-                initialLoadCounter++; if(initialLoadCounter >= 2) document.getElementById('loadingModal').classList.add('hidden');
+                renderTypeDropdown();
+                filterDeviceDropdown();
+                updateKpiSummary();
             });
 
             db.collection("device_logs").orderBy("createdAt", "desc").onSnapshot((querySnapshot) => {
                 deviceLogsData = [];
                 querySnapshot.forEach((doc) => { deviceLogsData.push({ id: doc.id, ...doc.data() }); });
-                filterDeviceDropdown(); renderPaginatedDeviceLogs();
-                initialLoadCounter++; if(initialLoadCounter >= 2) document.getElementById('loadingModal').classList.add('hidden');
+                filterDeviceDropdown();
+                updateKpiSummary();
+                renderPaginatedDeviceLogs();
             });
             isListenersInitialized = true;
         }
 
         function renderTypeDropdown() {
             const typeSelect = document.getElementById('deviceTypeSelect');
-            const perfSet = new Set(); 
+            const perfSet = new Set();
             fullDeviceListWithTypes.forEach(d => { if (d.performance && d.performance !== "Chưa phân loại") perfSet.add(d.performance); });
-            typeSelect.innerHTML = '<option value="ALL">-- Tất cả loại --</option>'; 
+            typeSelect.innerHTML = '<option value="ALL">Tất cả hiệu năng</option>';
             Array.from(perfSet).sort().forEach(p => {
-                const opt = document.createElement('option'); opt.value = p; opt.textContent = p; typeSelect.appendChild(opt);
+                const opt = document.createElement('option'); opt.value = p; opt.textContent = p === 'Trung' ? 'Trung bình' : p; typeSelect.appendChild(opt);
             });
         }
 
@@ -557,16 +648,16 @@
                 }
             });
             currentAvailableDevices = fullDeviceListWithTypes.filter(d => {
-                const matchPerf = (selectedPerf === 'ALL' || d.performance === selectedPerf); 
+                const matchPerf = (selectedPerf === 'ALL' || d.performance === selectedPerf);
                 const isAvailable = !currentlyBorrowedSet.has(d.name.trim());
                 return matchPerf && isAvailable;
             });
             const searchInput = document.getElementById('deviceSearchInput');
             if (currentAvailableDevices.length > 0) {
-                searchInput.placeholder = "-- Gõ tìm / Chọn (" + currentAvailableDevices.length + " máy) --";
+                searchInput.placeholder = `Chọn hoặc gõ tìm (${currentAvailableDevices.length} máy)...`;
                 searchInput.disabled = false;
             } else {
-                searchInput.placeholder = "-- Hết thiết bị khả dụng --";
+                searchInput.placeholder = "Hết thiết bị khả dụng";
                 searchInput.disabled = true;
             }
             searchInput.value = ''; searchInput.dataset.value = '';
@@ -578,8 +669,9 @@
             if (devices.length === 0) { ul.innerHTML = '<li class="px-3 py-3 text-slate-400 text-center italic">Không tìm thấy thiết bị phù hợp</li>'; return; }
             devices.forEach(d => {
                 const li = document.createElement('li');
-                li.className = 'px-3 py-2.5 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer transition';
-                li.textContent = d.name + " [" + d.performance + "]";
+                li.className = 'px-3 py-2.5 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer transition flex items-center justify-between gap-2';
+                const perfLabel = d.performance === 'Trung' ? 'Trung bình' : d.performance;
+                li.innerHTML = `<span class="font-semibold truncate">${escapeHtml(d.name)}</span><span class="text-[10px] font-semibold text-slate-400 shrink-0">${escapeHtml(perfLabel)}</span>`;
                 li.onclick = () => { const input = document.getElementById('deviceSearchInput'); input.value = d.name; input.dataset.value = d.name; closeDeviceDropdown(); };
                 ul.appendChild(li);
             });
@@ -587,18 +679,16 @@
 
         function filterDeviceListUI() {
             const keyword = document.getElementById('deviceSearchInput').value.toLowerCase();
-            const filtered = currentAvailableDevices.filter(d => 
+            const filtered = currentAvailableDevices.filter(d =>
                 d.name.toLowerCase().includes(keyword) || (d.performance && d.performance.toLowerCase().includes(keyword))
             );
             renderDeviceDropdownOptions(filtered);
             document.getElementById('deviceDropdownContainer').classList.remove('hidden');
         }
-
         function openDeviceDropdown() {
             if (document.getElementById('deviceSearchInput').disabled) return;
-            document.getElementById('deviceDropdownContainer').classList.remove('hidden'); filterDeviceListUI(); 
+            document.getElementById('deviceDropdownContainer').classList.remove('hidden'); filterDeviceListUI();
         }
-
         function closeDeviceDropdown() { document.getElementById('deviceDropdownContainer').classList.add('hidden'); }
 
         function handleLogSearch() {
@@ -606,26 +696,38 @@
             currentDevicePage = 1; renderPaginatedDeviceLogs();
         }
 
-        function toggleUnreturnedFilter() {
-            isOnlyUnreturned = !isOnlyUnreturned;
+        function setLogFilterMode(mode) {
+            logFilterMode = mode;
             const btn = document.getElementById('btnFilterUnreturned');
             const textSpan = document.getElementById('filterUnreturnedText');
-            if (isOnlyUnreturned) {
-                btn.className = "flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-amber-500 border border-amber-600 text-white text-xs font-bold rounded-lg shadow-sm transition";
-                textSpan.innerText = "Đang Lọc: Chưa Trả";
+            document.getElementById('kpiCardAvailable')?.classList.toggle('is-selected', mode === 'all');
+            document.getElementById('kpiCardBorrowed')?.classList.toggle('is-selected', mode === 'unreturned');
+            document.getElementById('kpiCardOverdue')?.classList.toggle('is-selected', mode === 'overdue');
+
+            if (mode === 'unreturned') {
+                btn.className = "h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-amber-500 border border-amber-600 text-white text-xs font-semibold rounded-lg shadow-sm cursor-pointer transition";
+                textSpan.innerText = "Lọc: Chưa trả";
+            } else if (mode === 'overdue') {
+                btn.className = "h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-rose-600 border border-rose-700 text-white text-xs font-semibold rounded-lg shadow-sm cursor-pointer transition";
+                textSpan.innerText = "Lọc: Quá ngày";
             } else {
-                btn.className = "flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white/90 border border-slate-300 hover:border-amber-400 text-slate-700 text-xs font-bold rounded-lg shadow-sm transition";
-                textSpan.innerText = "Chỉ xem Chưa Trả";
+                btn.className = "h-9 inline-flex items-center justify-center gap-1.5 px-3 bg-white border border-slate-200 hover:border-amber-400 text-slate-700 text-xs font-semibold rounded-lg cursor-pointer transition";
+                textSpan.innerText = "Chưa trả";
             }
-            currentDevicePage = 1; renderPaginatedDeviceLogs();
+            currentDevicePage = 1;
+            renderPaginatedDeviceLogs();
         }
 
         function renderPaginatedDeviceLogs() {
             const tbody = document.getElementById('deviceLogTableBody'); if (!tbody) return;
             tbody.innerHTML = '';
-            
+
             let filteredLogs = deviceLogsData || [];
-            if (isOnlyUnreturned) { filteredLogs = filteredLogs.filter(r => !String(r.trangThai || '').toLowerCase().includes('đã trả')); }
+            if (logFilterMode === 'unreturned') {
+                filteredLogs = filteredLogs.filter(r => !String(r.trangThai || '').toLowerCase().includes('đã trả'));
+            } else if (logFilterMode === 'overdue') {
+                filteredLogs = filteredLogs.filter(isLogOverdue);
+            }
             if (currentSearchKeyword !== "") {
                 filteredLogs = filteredLogs.filter(r => {
                     const rowText = ((r.thoiGian || '') + " " + (r.nguoiMuon || '') + " " + (r.thietBi || '') + " " + (r.trangThai || '')).toLowerCase();
@@ -634,16 +736,16 @@
             }
 
             const totalLogs = filteredLogs.length;
-            if (document.getElementById('logCountBadge')) document.getElementById('logCountBadge').innerText = totalLogs + " lượt";
-            if (document.getElementById('totalLogsText')) document.getElementById('totalLogsText').innerText = totalLogs;
+            document.getElementById('logCountBadge').innerText = totalLogs + " lượt";
+            document.getElementById('totalLogsText').innerText = totalLogs;
 
             if (totalLogs === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-10 text-slate-500 font-medium text-sm">Không tìm thấy nhật ký phù hợp với bộ lọc!</td></tr>';
-                if (document.getElementById('pageRangeText')) document.getElementById('pageRangeText').innerText = '0 - 0';
-                if (document.getElementById('currentPageText')) document.getElementById('currentPageText').innerText = '1';
-                if (document.getElementById('totalPagesText')) document.getElementById('totalPagesText').innerText = '1';
-                if (document.getElementById('btnPrevPage')) document.getElementById('btnPrevPage').disabled = true;
-                if (document.getElementById('btnNextPage')) document.getElementById('btnNextPage').disabled = true;
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-12 text-slate-400 font-medium text-sm">Không tìm thấy nhật ký phù hợp với bộ lọc.</td></tr>';
+                document.getElementById('pageRangeText').innerText = '0 - 0';
+                document.getElementById('currentPageText').innerText = '1';
+                document.getElementById('totalPagesText').innerText = '1';
+                document.getElementById('btnPrevPage').disabled = true;
+                document.getElementById('btnNextPage').disabled = true;
                 return;
             }
 
@@ -657,56 +759,60 @@
 
             pageData.forEach(r => {
                 const tr = document.createElement('tr');
-                tr.className = "hover:bg-white/40 transition border-b border-slate-200/60";
                 const isReturned = String(r.trangThai || '').toLowerCase().includes('đã trả');
+                const overdue = !isReturned && isLogOverdue(r);
                 const currentUserName = loggedInUser ? loggedInUser.name : '';
                 const isOwner = (currentUserName === r.nguoiMuon) || (currentUserName === r.nguoiThaoTac);
                 const canReturnThisLog = isOwner || canReturnAllDevices(loggedInUser);
 
-                let statusBadge = '<span class="bg-amber-100 text-amber-800 px-2.5 py-1 rounded-md text-[11px] font-bold shadow-sm">Đang Mượn</span>';
+                let statusBadge = overdue
+                    ? '<span class="semantic-badge badge-danger"><i class="fa-solid fa-clock" aria-hidden="true"></i>Quá ngày</span>'
+                    : '<span class="semantic-badge badge-warning"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>Đang mượn</span>';
                 let actionButton = '';
 
                 if (isReturned) {
-                    statusBadge = '<span class="bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-md text-[11px] font-bold shadow-sm">Đã Trả</span>';
-                    actionButton = '<span class="text-slate-500 text-[11px] italic font-medium"><i class="fa-solid fa-check mr-1"></i>Hoàn tất</span>';
+                    statusBadge = '<span class="semantic-badge badge-success"><i class="fa-solid fa-check" aria-hidden="true"></i>Đã trả</span>';
+                    actionButton = '<span class="text-slate-400 text-[11px] font-medium"><i class="fa-solid fa-check mr-1" aria-hidden="true"></i>Hoàn tất</span>';
+                } else if (canReturnThisLog) {
+                    const safeId = escapeSingleQuotes(r.id); const safeDevice = escapeSingleQuotes(r.thietBi); const safeBorrower = escapeSingleQuotes(r.nguoiMuon); const safeOperator = escapeSingleQuotes(r.nguoiThaoTac);
+                    actionButton = `<button type="button" onclick="openReturnConfirmModal('${safeId}', '${safeDevice}', '${safeBorrower}', '${safeOperator}')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold rounded-lg shadow-sm cursor-pointer transition inline-flex items-center gap-1.5"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Trả máy</button>`;
                 } else {
-                    if (canReturnThisLog) {
-                        const safeId = escapeSingleQuotes(r.id); const safeDevice = escapeSingleQuotes(r.thietBi); const safeBorrower = escapeSingleQuotes(r.nguoiMuon); const safeOperator = escapeSingleQuotes(r.nguoiThaoTac);
-                        actionButton = '<button onclick="submitReturnDevice(\'' + safeId + '\', \'' + safeDevice + '\', \'' + safeBorrower + '\', \'' + safeOperator + '\')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-md shadow-sm transition inline-flex items-center gap-1.5"><i class="fa-solid fa-rotate-left"></i> Trả Device</button>';
-                    } else {
-                        actionButton = '<button disabled class="px-3 py-1.5 bg-slate-200/80 text-slate-400 text-[11px] font-bold rounded-md shadow-sm inline-flex items-center gap-1.5 cursor-not-allowed" title="Chỉ tài khoản mượn mới được phép trả thiết bị"><i class="fa-solid fa-lock"></i> Trả Device</button>';
-                    }
+                    actionButton = '<button type="button" disabled class="px-3 py-1.5 bg-slate-100 text-slate-400 text-[11px] font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-not-allowed" title="Chỉ tài khoản mượn mới được phép trả thiết bị"><i class="fa-solid fa-lock" aria-hidden="true"></i> Trả máy</button>';
                 }
-                tr.innerHTML = '<td class="px-5 py-3.5 font-mono text-indigo-700 font-bold whitespace-nowrap">' + (r.thoiGian || '') + '</td>' +
-                               '<td class="px-5 py-3.5 font-bold text-slate-800 whitespace-nowrap">' + (r.nguoiMuon || '') + '</td>' +
-                               '<td class="px-5 py-3.5 text-emerald-800 font-bold max-w-xs truncate" title="' + (r.thietBi || '') + '">' + (r.thietBi || '') + '</td>' +
-                               '<td class="px-5 py-3.5 whitespace-nowrap">' + statusBadge + '</td>' +
-                               '<td class="px-5 py-3.5 text-slate-600 font-mono text-[11px] font-bold whitespace-nowrap">' + (r.gioTra || '') + '</td>' +
-                               '<td class="px-5 py-3.5 whitespace-nowrap text-right">' + actionButton + '</td>';
+
+                tr.innerHTML = `
+                    <td class="px-5 py-3.5 font-mono text-indigo-600 font-semibold whitespace-nowrap tabular-nums">${escapeHtml(r.thoiGian || '')}</td>
+                    <td class="px-5 py-3.5 font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(r.nguoiMuon || '')}</td>
+                    <td class="px-5 py-3.5 text-emerald-700 font-semibold max-w-xs truncate" title="${escapeHtml(r.thietBi || '')}">${escapeHtml(r.thietBi || '')}</td>
+                    <td class="px-5 py-3.5 whitespace-nowrap">${statusBadge}</td>
+                    <td class="px-5 py-3.5 text-slate-500 font-mono text-[11px] font-semibold whitespace-nowrap tabular-nums">${escapeHtml(r.gioTra || '—')}</td>
+                    <td class="px-5 py-3.5 whitespace-nowrap text-right">${actionButton}</td>
+                `;
                 tbody.appendChild(tr);
             });
 
-            if (document.getElementById('pageRangeText')) document.getElementById('pageRangeText').innerText = (startIndex + 1) + " - " + endIndex;
-            if (document.getElementById('currentPageText')) document.getElementById('currentPageText').innerText = currentDevicePage;
-            if (document.getElementById('totalPagesText')) document.getElementById('totalPagesText').innerText = totalPages;
-            if (document.getElementById('btnPrevPage')) document.getElementById('btnPrevPage').disabled = (currentDevicePage === 1);
-            if (document.getElementById('btnNextPage')) document.getElementById('btnNextPage').disabled = (currentDevicePage === totalPages);
+            document.getElementById('pageRangeText').innerText = (startIndex + 1) + " - " + endIndex;
+            document.getElementById('currentPageText').innerText = currentDevicePage;
+            document.getElementById('totalPagesText').innerText = totalPages;
+            document.getElementById('btnPrevPage').disabled = (currentDevicePage === 1);
+            document.getElementById('btnNextPage').disabled = (currentDevicePage === totalPages);
         }
 
         function changeDevicePage(direction) { currentDevicePage += direction; renderPaginatedDeviceLogs(); }
 
         function submitBorrowDevice() {
-            if (!loggedInUser) { showCustomAlert('Yêu cầu đăng nhập', 'Vui lòng đăng nhập tài khoản Google để mượn thiết bị!', true); return; }
-            const operatorName = loggedInUser.name; 
-            let borrowerName = document.getElementById('borrowerNameInput').value.trim(); 
-            if (!borrowerName) borrowerName = operatorName; 
+            if (!loggedInUser) { showToast('Yêu cầu đăng nhập', 'Vui lòng đăng nhập tài khoản @enotion.io để mượn thiết bị.', true); return; }
+            const operatorName = loggedInUser.name;
+            let borrowerName = document.getElementById('borrowerNameInput').value.trim();
+            if (!borrowerName) borrowerName = operatorName;
             const device = document.getElementById('deviceSearchInput').dataset.value || "";
 
-            if (!device) { showCustomAlert('Chưa chọn thiết bị', 'Vui lòng chọn 1 thiết bị từ danh sách!', true); return; }
+            if (!device) { showToast('Chưa chọn thiết bị', 'Vui lòng chọn 1 thiết bị từ danh sách!', true); return; }
 
-            const btn = document.getElementById('btnSubmitBorrow'); 
-            const origHtml = btn ? btn.innerHTML : '';
-            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-sm"></i> Đang ghi...'; }
+            const btn = document.getElementById('btnSubmitBorrow');
+            const origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-sm" aria-hidden="true"></i> Đang ghi...';
 
             const now = new Date(); const pad = (n) => n.toString().padStart(2, '0');
             const exactTimeStr = pad(now.getDate()) + "/" + pad(now.getMonth()+1) + "/" + now.getFullYear() + " " + pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
@@ -716,82 +822,110 @@
 
             if (db) {
                 db.collection("device_logs").add(newRecord).then(() => {
-                    if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
-                    showCustomAlert('Thành Công!', "Đã ghi nhận mượn [" + device + "] cho " + borrowerName + ".");
+                    btn.disabled = false; btn.innerHTML = origHtml;
+                    showToast('Đã ghi nhận mượn máy', `Đã mượn [${device}] cho ${borrowerName}.`);
                     let displayBorrower = "**" + borrowerName + "**";
                     if (borrowerName !== operatorName) displayBorrower += "\n*(Log hộ bởi: " + operatorName + ")*";
                     sendDiscordNotification({ title: "🟦 THÔNG BÁO MƯỢN THIẾT BỊ", color: 16753920, fields: [{ name: "👤 Người thực hiện", value: displayBorrower, inline: true }, { name: "📱 Thiết bị", value: "`" + device + "`", inline: true }, { name: "⏰ Thời gian mượn", value: exactTimeStr, inline: false }, { name: "📌 Trạng thái", value: "🟡 **Đang Mượn**", inline: false }], timestamp: now.toISOString(), footer: { text: "QC Internal Portal System" } });
                 }).catch((err) => {
-                    console.error("Lỗi Firestore:", err); 
-                    if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
-                    showCustomAlert("Lỗi Server", "Không thể lưu thông tin mượn!", true);
+                    console.error("Lỗi Firestore:", err);
+                    btn.disabled = false; btn.innerHTML = origHtml;
+                    showToast("Lỗi Server", "Không thể lưu thông tin mượn!", true);
                 });
             }
         }
 
-        function submitReturnDevice(docId, deviceName, borrowerName, originalOperatorName) {
-            if (!loggedInUser) { showCustomAlert("Yêu cầu đăng nhập", "Vui lòng đăng nhập để trả thiết bị!", true); return; }
+        let pendingReturnPayload = null;
+        function openReturnConfirmModal(docId, deviceName, borrowerName, originalOperatorName) {
+            if (!loggedInUser) { showToast("Yêu cầu đăng nhập", "Vui lòng đăng nhập để trả thiết bị!", true); return; }
             const operatorName = loggedInUser.name || "";
             const canReturnThisLog = operatorName === borrowerName || operatorName === originalOperatorName || canReturnAllDevices(loggedInUser);
-            if (!canReturnThisLog) { showCustomAlert("Không có quyền", "Bạn chỉ có thể trả lượt mượn của mình.", true); return; }
-            if (!confirm("Xác nhận trả thiết bị: [" + deviceName + "]?")) return;
+            if (!canReturnThisLog) { showToast("Không có quyền", "Bạn chỉ có thể trả lượt mượn của mình.", true); return; }
+
+            pendingReturnPayload = { docId, deviceName, borrowerName, originalOperatorName };
+            document.getElementById('confirmReturnMessage').textContent = `Xác nhận trả thiết bị "${deviceName}" (người mượn: ${borrowerName})?`;
+            document.getElementById('confirmReturnActionBtn').onclick = executeReturnDevice;
+            document.getElementById('confirmReturnModal').classList.remove('hidden');
+        }
+        function closeReturnConfirmModal() {
+            pendingReturnPayload = null;
+            document.getElementById('confirmReturnModal').classList.add('hidden');
+        }
+        function executeReturnDevice() {
+            if (!pendingReturnPayload || !db || !loggedInUser) return;
+            const { docId, deviceName, borrowerName } = pendingReturnPayload;
+            const operatorName = loggedInUser.name || "";
+            closeReturnConfirmModal();
+
             const now = new Date(); const pad = (n) => n.toString().padStart(2, '0');
             const exactTimeStr = pad(now.getDate()) + "/" + pad(now.getMonth()+1) + "/" + now.getFullYear() + " " + pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
-            const nowStr = pad(now.getHours()) + ":" + pad(now.getMinutes()) + " " + pad(now.getDate()) + "/" + pad(now.getMonth()+1) + "/" + now.getFullYear(); 
+            const nowStr = pad(now.getHours()) + ":" + pad(now.getMinutes()) + " " + pad(now.getDate()) + "/" + pad(now.getMonth()+1) + "/" + now.getFullYear();
 
-            if (db) {
-                db.collection("device_logs").doc(docId).update({ trangThai: "Đã Trả", gioTra: nowStr }).then(() => {
-                    showCustomAlert('Thành Công!', "Đã xác nhận trả thiết bị [" + deviceName + "].");
-                    const returnActorText = operatorName === borrowerName ? "**" + borrowerName + "**" : "**" + borrowerName + "**\n*(Trả hộ bởi: " + operatorName + ")*";
-                    sendDiscordNotification({ title: "✅ THÔNG BÁO TRẢ THIẾT BỊ", color: 3066993, fields: [{ name: "👤 Người mượn / người trả hộ", value: returnActorText, inline: true }, { name: "📱 Thiết bị", value: "`" + deviceName + "`", inline: true }, { name: "⏰ Thời gian trả", value: exactTimeStr, inline: false }, { name: "📌 Trạng thái", value: "🟢 **Đã Trả**", inline: false }], timestamp: now.toISOString(), footer: { text: "QC Internal Portal System" } });
-                }).catch((err) => {
-                    console.error("Lỗi cập nhật trả:", err); showCustomAlert("Lỗi Server", "Không thể cập nhật trạng thái trả!", true);
-                });
-            }
+            db.collection("device_logs").doc(docId).update({ trangThai: "Đã Trả", gioTra: nowStr }).then(() => {
+                showToast('Trả thiết bị thành công', `Đã xác nhận trả [${deviceName}].`);
+                const returnActorText = operatorName === borrowerName ? "**" + borrowerName + "**" : "**" + borrowerName + "**\n*(Trả hộ bởi: " + operatorName + ")*";
+                sendDiscordNotification({ title: "✅ THÔNG BÁO TRẢ THIẾT BỊ", color: 3066993, fields: [{ name: "👤 Người mượn / người trả hộ", value: returnActorText, inline: true }, { name: "📱 Thiết bị", value: "`" + deviceName + "`", inline: true }, { name: "⏰ Thời gian trả", value: exactTimeStr, inline: false }, { name: "📌 Trạng thái", value: "🟢 **Đã Trả**", inline: false }], timestamp: now.toISOString(), footer: { text: "QC Internal Portal System" } });
+            }).catch((err) => {
+                console.error("Lỗi cập nhật trả:", err);
+                showToast("Lỗi Server", "Không thể cập nhật trạng thái trả!", true);
+            });
         }
 
         function exportDeviceLogsToExcel() {
-            if (!deviceLogsData || deviceLogsData.length === 0) { showCustomAlert("Cảnh báo", "Hiện chưa có dữ liệu nhật ký mượn trả để xuất file Excel!", true); return; }
+            if (!deviceLogsData || deviceLogsData.length === 0) { showToast("Chưa có dữ liệu", "Hiện chưa có nhật ký mượn trả để xuất Excel.", true); return; }
             let dataToExport = deviceLogsData;
-            if (isOnlyUnreturned) dataToExport = dataToExport.filter(r => !String(r.trangThai || '').toLowerCase().includes('đã trả'));
+            if (logFilterMode === 'unreturned') dataToExport = dataToExport.filter(r => !String(r.trangThai || '').toLowerCase().includes('đã trả'));
+            else if (logFilterMode === 'overdue') dataToExport = dataToExport.filter(isLogOverdue);
             if (currentSearchKeyword !== "") {
                 dataToExport = dataToExport.filter(r => {
                     const rowText = ((r.thoiGian || '') + " " + (r.nguoiMuon || '') + " " + (r.thietBi || '') + " " + (r.trangThai || '')).toLowerCase();
                     return rowText.includes(currentSearchKeyword);
                 });
             }
-            if (dataToExport.length === 0) { showCustomAlert("Cảnh báo", "Không có dữ liệu thỏa điều kiện lọc để xuất!", true); return; }
-            
-            const exportData = dataToExport.map((log, index) => {
-                const nguoiGhiNhan = log.nguoiThaoTac ? log.nguoiThaoTac : (log.nguoiMuon || '');
-                return { "STT": index + 1, "Thời Gian Mượn": log.thoiGian || '', "Người Mượn (Hiển thị)": log.nguoiMuon || '', "Tài Khoản Ghi Nhận (System Audit)": nguoiGhiNhan, "Thiết Bị": log.thietBi || '', "Trạng Thái": log.trangThai || '', "Giờ Trả": log.gioTra || '' };
-            });
-            const ws = XLSX.utils.json_to_sheet(exportData); const wb = XLSX.utils.book_new();
+            if (dataToExport.length === 0) { showToast("Không có dữ liệu", "Không có dòng nào thỏa điều kiện lọc để xuất!", true); return; }
+
+            const exportData = dataToExport.map((log, index) => ({
+                "STT": index + 1,
+                "Thời Gian Mượn": log.thoiGian || '',
+                "Người Mượn (Hiển thị)": log.nguoiMuon || '',
+                "Tài Khoản Ghi Nhận (System Audit)": log.nguoiThaoTac || log.nguoiMuon || '',
+                "Thiết Bị": log.thietBi || '',
+                "Trạng Thái": log.trangThai || '',
+                "Giờ Trả": log.gioTra || ''
+            }));
+            const ws = XLSX.utils.json_to_sheet(exportData);
+            const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, "NhatKyMuonTra");
-            const dateStr = new Date().toISOString().slice(0, 10);
-            XLSX.writeFile(wb, "NhatKy_MuonTra_Device_" + dateStr + ".xlsx");
+            XLSX.writeFile(wb, "NhatKy_MuonTra_Device_" + new Date().toISOString().slice(0, 10) + ".xlsx");
+            showToast('Xuất Excel thành công', `Đã xuất ${exportData.length} lượt mượn trả.`);
         }
 
-        function closeModal(modalId) {
-            document.getElementById(modalId).classList.add('hidden');
-        }
-
-        function showCustomAlert(title, message, isError = false) {
-            const modal = document.getElementById('customAlertModal'); 
-            document.getElementById('customAlertTitle').innerText = title; 
-            document.getElementById('customAlertMessage').innerText = message;
-            const iconContainer = document.getElementById('customAlertIcon');
-            if (isError) { 
-                iconContainer.className = "w-20 h-20 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto text-4xl shadow-inner"; 
-                iconContainer.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>'; 
-            } else { 
-                iconContainer.className = "w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-4xl shadow-inner"; 
-                iconContainer.innerHTML = '<i class="fa-solid fa-circle-check"></i>'; 
-            }
-            modal.classList.remove('hidden');
-        }
-
-        function closeCustomAlert() { document.getElementById('customAlertModal').classList.add('hidden'); }
+        document.addEventListener('DOMContentLoaded', () => {
+            updatePortalThemeBtn();
+            updateAuthUI();
+            loadDeviceData();
+            document.addEventListener('click', (event) => {
+                const userProfileBtn = document.getElementById('userProfileBtn');
+                const userDropdown = document.getElementById('userDropdown');
+                if (userProfileBtn && userDropdown && !userProfileBtn.contains(event.target) && !userDropdown.contains(event.target)) {
+                    userDropdown.classList.add('hidden');
+                    userProfileBtn.setAttribute('aria-expanded', 'false');
+                }
+                const searchInput = document.getElementById('deviceSearchInput');
+                const dropdownContainer = document.getElementById('deviceDropdownContainer');
+                if (searchInput && dropdownContainer && !searchInput.contains(event.target) && !dropdownContainer.contains(event.target)) {
+                    closeDeviceDropdown();
+                    if (searchInput.value !== searchInput.dataset.value) searchInput.value = searchInput.dataset.value || '';
+                }
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    closeDeviceDropdown();
+                    closeReturnConfirmModal();
+                }
+            });
+        });
+        window.addEventListener('storage', (e) => { if (e.key === 'jira_google_user') updateAuthUI(); });
     </script>
 </body>
 </html>
