@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script>
     (function () {
-        // Xóa Service Worker và cache cũ để luôn load bản deploy mới nhất
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.getRegistrations().then(function (regs) {
                 regs.forEach(function (reg) { reg.unregister(); });
@@ -22,7 +21,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>QC Portal - Thông Tin Thiết Bị</title>
-    
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -41,42 +40,89 @@
         };
     </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#312e81">
+    <meta name="theme-color" content="#0f172a">
     <script>
         try {
             if (localStorage.getItem('qc_portal_theme') === 'dark') document.documentElement.classList.add('dark-mode');
         } catch (e) {}
     </script>
-    
+
+    <!-- Google Sign-In -->
+    <script>
+        let loggedInUser = null;
+        function isAllowedPortalEmail(email) {
+            return /^[^@\s]+@enotion\.io$/i.test(String(email || '').trim());
+        }
+        function decodeJwtResponse(token) {
+            let base64Url = token.split('.')[1];
+            let base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+            return JSON.parse(decodeURIComponent(atob(base64).split('').map(function(c) {
+                return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+            }).join('')));
+        }
+        function handleCredentialResponse(response) {
+            const payload = decodeJwtResponse(response.credential);
+            const email = String(payload.email || '').trim();
+            if (!isAllowedPortalEmail(email)) {
+                if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
+                loggedInUser = null;
+                localStorage.removeItem('jira_google_user');
+                if (typeof updateAuthUI === 'function') updateAuthUI();
+                if (typeof showToast === 'function') {
+                    showToast('Chỉ hỗ trợ @enotion.io', `Tài khoản ${email || 'vừa chọn'} không thuộc tên miền @enotion.io.`, true);
+                }
+                return;
+            }
+            loggedInUser = { name: payload.name, email: email, picture: payload.picture };
+            localStorage.setItem('jira_google_user', JSON.stringify(loggedInUser));
+            if (typeof updateAuthUI === 'function') updateAuthUI();
+        }
+    </script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+
     <!-- FIREBASE SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 
-    <!-- Service Worker đã được unregister ở đầu trang để luôn load bản mới nhất -->
     <style>
         :root {
-            --surface-bg: #f4f6fb;
+            --surface-bg: #f8fafc;
             --surface-card: #ffffff;
-            --surface-muted: #f1f5f9;
+            --surface-subtle: #f1f5f9;
+            --surface-muted: #e2e8f0;
             --border-default: #e2e8f0;
             --border-strong: #cbd5e1;
             --text-primary: #0f172a;
             --text-secondary: #475569;
             --text-muted: #64748b;
+            --accent-primary: #4f46e5;
             --accent-soft: #eef2ff;
+            --badge-success-bg: #ecfdf5; --badge-success-text: #047857; --badge-success-border: #a7f3d0;
+            --badge-warning-bg: #fffbeb; --badge-warning-text: #b45309; --badge-warning-border: #fde68a;
+            --badge-danger-bg: #fef2f2;  --badge-danger-text: #b91c1c;  --badge-danger-border: #fecaca;
+            --badge-info-bg: #eff6ff;    --badge-info-text: #1d4ed8;    --badge-info-border: #bfdbfe;
+            --badge-neutral-bg: #f1f5f9; --badge-neutral-text: #475569; --badge-neutral-border: #e2e8f0;
+            --row-hover: #f8fafc;
         }
         html.dark-mode {
             --surface-bg: #0b1120;
             --surface-card: #131c31;
+            --surface-subtle: #192338;
             --surface-muted: #1e293b;
             --border-default: #26334d;
             --border-strong: #334155;
             --text-primary: #f1f5f9;
             --text-secondary: #cbd5e1;
             --text-muted: #94a3b8;
+            --accent-primary: #6366f1;
             --accent-soft: rgba(99, 102, 241, 0.16);
+            --badge-success-bg: rgba(16, 185, 129, 0.14); --badge-success-text: #6ee7b7; --badge-success-border: rgba(16, 185, 129, 0.3);
+            --badge-warning-bg: rgba(245, 158, 11, 0.14); --badge-warning-text: #fcd34d; --badge-warning-border: rgba(245, 158, 11, 0.3);
+            --badge-danger-bg: rgba(239, 68, 68, 0.14);   --badge-danger-text: #fca5a5;  --badge-danger-border: rgba(239, 68, 68, 0.3);
+            --badge-info-bg: rgba(59, 130, 246, 0.14);    --badge-info-text: #93c5fd;    --badge-info-border: rgba(59, 130, 246, 0.3);
+            --badge-neutral-bg: rgba(148, 163, 184, 0.14); --badge-neutral-text: #cbd5e1; --badge-neutral-border: rgba(148, 163, 184, 0.25);
+            --row-hover: rgba(99, 102, 241, 0.08);
         }
         body {
             font-family: 'Inter', system-ui, -apple-system, sans-serif;
@@ -91,7 +137,43 @@
         .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.55); }
 
-        html.dark-mode body, html.dark-mode main, html.dark-mode .bg-slate-50, html.dark-mode [class~="bg-slate-50/70"], html.dark-mode [class~="bg-slate-50/80"] { background-color: var(--surface-bg) !important; color: var(--text-primary) !important; }
+        .semantic-badge {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 3px 9px; border-radius: 6px; font-size: 11px; font-weight: 600;
+            border: 1px solid transparent; white-space: nowrap;
+        }
+        .badge-success { background: var(--badge-success-bg); color: var(--badge-success-text); border-color: var(--badge-success-border); }
+        .badge-warning { background: var(--badge-warning-bg); color: var(--badge-warning-text); border-color: var(--badge-warning-border); }
+        .badge-danger  { background: var(--badge-danger-bg);  color: var(--badge-danger-text);  border-color: var(--badge-danger-border); }
+        .badge-info    { background: var(--badge-info-bg);    color: var(--badge-info-text);    border-color: var(--badge-info-border); }
+        .badge-neutral { background: var(--badge-neutral-bg); color: var(--badge-neutral-text); border-color: var(--badge-neutral-border); }
+
+        .filter-chip {
+            display: inline-flex; align-items: center; gap: 6px;
+            height: 32px; padding: 0 11px; border-radius: 8px;
+            font-size: 12px; font-weight: 600; cursor: pointer;
+            border: 1px solid var(--border-default);
+            background: var(--surface-card); color: var(--text-secondary);
+            transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+        }
+        .filter-chip:hover { border-color: #818cf8; color: var(--text-primary); }
+        .filter-chip.is-active {
+            background: var(--accent-primary); border-color: var(--accent-primary); color: #ffffff;
+        }
+        .filter-chip-count {
+            font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 999px;
+            background: rgba(148, 163, 184, 0.2);
+        }
+        .filter-chip.is-active .filter-chip-count { background: rgba(255, 255, 255, 0.22); color: #fff; }
+
+        .portal-table tbody tr { transition: background-color 150ms ease; border-bottom: 1px solid var(--border-default); }
+        .portal-table tbody tr:hover { background-color: var(--row-hover); }
+
+        @keyframes toastSlideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .toast-enter { animation: toastSlideIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @media (prefers-reduced-motion: reduce) { .toast-enter { animation: none; } }
+
+        html.dark-mode body, html.dark-mode main, html.dark-mode .bg-slate-50, html.dark-mode [class~="bg-slate-50/70"] { background-color: var(--surface-bg) !important; color: var(--text-primary) !important; }
         html.dark-mode .bg-white { background-color: var(--surface-card) !important; }
         html.dark-mode .bg-slate-100, html.dark-mode .bg-slate-200 { background-color: var(--surface-muted) !important; }
         html.dark-mode .text-slate-900, html.dark-mode .text-slate-800, html.dark-mode .text-slate-700 { color: var(--text-primary) !important; }
@@ -104,111 +186,148 @@
         html.dark-mode .border-indigo-200 { border-color: rgba(99, 102, 241, 0.32) !important; }
         html.dark-mode .text-indigo-900, html.dark-mode .text-indigo-700 { color: #c7d2fe !important; }
         html.dark-mode .text-indigo-600 { color: #a5b4fc !important; }
+        html.dark-mode .bg-rose-50 { background-color: rgba(239, 68, 68, 0.14) !important; }
+        html.dark-mode .hover\:bg-rose-100:hover { background-color: rgba(239, 68, 68, 0.24) !important; }
+        html.dark-mode .hover\:bg-indigo-100:hover { background-color: rgba(99, 102, 241, 0.28) !important; }
+        html.dark-mode .hover\:bg-slate-100:hover, html.dark-mode .hover\:bg-slate-200:hover { background-color: #26334d !important; }
         html.dark-mode #themeToggleBtn { background-color: var(--surface-muted); color: #fbbf24; border-color: var(--border-strong); }
         html.dark-mode table thead { background-color: #192338 !important; }
-        html.dark-mode table tbody tr { border-color: var(--border-default) !important; }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans h-screen w-full flex overflow-hidden">
 
-    <!-- OVERLAY ĐEN CHO MOBILE KHI MỞ MENU -->
+    <!-- TOAST CONTAINER -->
+    <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-[100] flex flex-col gap-2.5 pointer-events-none" aria-live="polite"></div>
+
+    <!-- OVERLAY MOBILE -->
     <div id="sidebarOverlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/60 z-40 hidden md:hidden backdrop-blur-sm transition-opacity opacity-0"></div>
 
-    <!-- ================= SIDEBAR MENU RESPONSIVE (BACKGROUND TRÙNG KHÁNH) ================= -->
-    <aside id="mainSidebar" class="fixed md:relative top-0 left-0 h-screen w-[280px] md:w-[264px] text-white flex flex-col flex-shrink-0 shadow-2xl z-50 transition-transform duration-300 -translate-x-full md:translate-x-0 bg-cover bg-center bg-no-repeat border-r border-slate-900/20"
-           style="background-image: linear-gradient(180deg, rgba(15, 23, 42, 0.82) 0%, rgba(17, 24, 39, 0.88) 55%, rgba(30, 27, 75, 0.92) 100%), url('./trungkhanh.jpg');">
-        
-        <div class="h-[68px] flex items-center justify-between px-5 border-b border-white/10 bg-slate-950/30 backdrop-blur-md">
+    <!-- ================= UNIFIED SIDEBAR ================= -->
+    <aside id="mainSidebar" class="fixed md:relative top-0 left-0 h-screen w-[264px] bg-slate-950 text-white flex flex-col flex-shrink-0 z-50 transition-transform duration-200 -translate-x-full md:translate-x-0 border-r border-slate-800/80">
+        <div class="h-16 flex items-center justify-between px-5 border-b border-slate-800/80">
             <div class="flex items-center gap-3 min-w-0">
-                <div class="w-9 h-9 rounded-lg bg-indigo-500/25 border border-indigo-400/30 flex items-center justify-center shrink-0">
-                    <i class="fa-solid fa-square-poll-vertical text-indigo-300 text-lg" aria-hidden="true"></i>
+                <div class="w-9 h-9 rounded-lg bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-square-poll-vertical text-indigo-400 text-base" aria-hidden="true"></i>
                 </div>
                 <div class="min-w-0">
                     <h1 class="text-base font-extrabold tracking-tight leading-tight text-white">QC Portal</h1>
-                    <p class="text-slate-300 text-[11px] font-medium tracking-wide truncate">Report &amp; Device Tool</p>
+                    <p class="text-slate-400 text-[11px] font-medium tracking-wide truncate">Report &amp; Device Tool</p>
                 </div>
             </div>
-            <!-- Nút đóng Menu trên Mobile -->
-            <button type="button" onclick="toggleSidebar()" aria-label="Đóng menu" class="md:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg text-white/75 hover:text-white hover:bg-white/10 transition focus:outline-none focus:ring-2 focus:ring-indigo-400">
-                <i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i>
+            <button type="button" onclick="toggleSidebar()" aria-label="Đóng menu" class="md:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">
+                <i class="fa-solid fa-xmark text-base" aria-hidden="true"></i>
             </button>
         </div>
 
-        <nav aria-label="Điều hướng chính" class="flex flex-col gap-1.5 p-3.5 overflow-y-auto flex-1 bg-transparent custom-scrollbar">
-            <span class="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Workspace</span>
-            <a href="index" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-medium rounded-xl transition border border-transparent hover:border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white backdrop-blur-sm">
-                <i class="fa-solid fa-chart-line w-5 text-center text-base text-slate-300" aria-hidden="true"></i> <span>Báo Cáo Daily</span>
+        <nav aria-label="Điều hướng chính" class="flex flex-col gap-1 p-3 overflow-y-auto flex-1 custom-scrollbar">
+            <span class="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">Workspace</span>
+            <a href="index" class="whitespace-nowrap flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition text-slate-300 hover:text-white hover:bg-slate-800/80">
+                <i class="fa-solid fa-chart-line w-5 text-center text-sm text-slate-400" aria-hidden="true"></i> <span>Báo Cáo Daily</span>
             </a>
-            <a href="task-progress.html" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-medium rounded-xl transition border border-transparent hover:border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white backdrop-blur-sm">
-                <i class="fa-solid fa-chart-column w-5 text-center text-base text-slate-300" aria-hidden="true"></i> <span>Tạo/xem sheet report</span>
+            <a href="task-progress" class="whitespace-nowrap flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition text-slate-300 hover:text-white hover:bg-slate-800/80">
+                <i class="fa-solid fa-chart-column w-5 text-center text-sm text-slate-400" aria-hidden="true"></i> <span>Tạo/xem sheet report</span>
             </a>
-            <span class="px-3 pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Thiết bị</span>
-            <a href="device_manage" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-medium rounded-xl transition border border-transparent hover:border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white backdrop-blur-sm">
-                <i class="fa-solid fa-mobile-screen-button w-5 text-center text-base text-slate-300" aria-hidden="true"></i> <span>Mượn Device</span>
+            <span class="px-3 pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">Thiết bị</span>
+            <a href="device_manage" class="whitespace-nowrap flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition text-slate-300 hover:text-white hover:bg-slate-800/80">
+                <i class="fa-solid fa-mobile-screen-button w-5 text-center text-sm text-slate-400" aria-hidden="true"></i> <span>Mượn Device</span>
             </a>
-            <!-- NÚT ACTIVE: Thông tin Device -->
-            <a href="device_info" aria-current="page" class="whitespace-nowrap flex items-center gap-3 px-3.5 py-3 text-sm font-semibold rounded-xl transition border border-indigo-400/40 bg-indigo-600/80 hover:bg-indigo-500/85 text-white backdrop-blur-md shadow-sm relative">
-                <span class="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-indigo-200" aria-hidden="true"></span>
-                <i class="fa-solid fa-circle-info w-5 text-center text-base text-indigo-100" aria-hidden="true"></i> <span>Thông tin Device</span>
+            <a href="device_info" aria-current="page" class="whitespace-nowrap flex items-center gap-3 px-3 py-2.5 text-sm font-semibold rounded-lg transition bg-indigo-600 text-white shadow-sm relative">
+                <span class="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-indigo-200" aria-hidden="true"></span>
+                <i class="fa-solid fa-circle-info w-5 text-center text-sm text-indigo-100" aria-hidden="true"></i> <span>Thông tin Device</span>
             </a>
         </nav>
     </aside>
 
     <!-- ================= MAIN CONTENT ================= -->
     <div class="flex-1 min-w-0 flex flex-col h-full overflow-hidden bg-slate-50 relative">
-        <header class="bg-white text-slate-800 border-b border-slate-200 z-10 px-4 md:px-6 flex justify-between items-center h-[68px] min-h-[68px]">
-            <div class="flex items-center gap-2.5 flex-1 min-w-0">
-                <!-- Nút Hamburger Mở Menu trên Mobile -->
-                <button type="button" onclick="toggleSidebar()" aria-label="Mở menu điều hướng" class="md:hidden w-10 h-10 inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
-                    <i class="fa-solid fa-bars text-lg" aria-hidden="true"></i>
+        <header class="bg-white text-slate-800 border-b border-slate-200 z-20 px-4 md:px-6 flex justify-between items-center h-16 min-h-[64px]">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <button type="button" onclick="toggleSidebar()" aria-label="Mở menu điều hướng" class="md:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-slate-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition">
+                    <i class="fa-solid fa-bars text-base" aria-hidden="true"></i>
                 </button>
-                <h2 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 hidden sm:block truncate">Danh Sách Thiết Bị</h2>
-                <h2 class="text-base font-bold tracking-tight text-slate-900 sm:hidden truncate">DS Thiết Bị</h2>
-                <button type="button" id="themeToggleBtn" data-theme-toggle onclick="togglePortalDarkMode()" aria-label="Bật chế độ tối" aria-pressed="false" title="Bật chế độ tối" class="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <h2 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">Thông Tin Thiết Bị</h2>
+                <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold badge-success tabular-nums">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true"></span>
+                    <span id="totalDeviceBadge">0</span> máy
+                </span>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+                <button type="button" id="themeToggleBtn" data-theme-toggle onclick="togglePortalDarkMode()" aria-label="Bật chế độ tối" aria-pressed="false" title="Chuyển chế độ màu" class="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 cursor-pointer transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
                     <i class="fa-solid fa-moon text-sm" aria-hidden="true"></i>
                 </button>
-            </div>
-            
-            <div class="flex items-center gap-3">
-                <div class="bg-indigo-50 text-indigo-700 border border-indigo-200 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold tabular-nums">
-                    Tổng: <span id="totalDeviceBadge" class="text-indigo-600 font-bold ml-1">0</span> máy
+
+                <!-- Unified Auth Section -->
+                <div id="authSection" class="relative flex items-center min-h-[36px]">
+                    <div id="g_id_onload" data-client_id="149310433677-uvpoilv41na98qdjlj58cpmfl8u9946e.apps.googleusercontent.com" data-hd="enotion.io" data-callback="handleCredentialResponse" data-auto_prompt="false"></div>
+                    <div id="loginOption" class="relative cursor-pointer flex items-center gap-2 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-200 transition overflow-hidden h-9">
+                        <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="w-5 h-5 rounded-full border border-slate-300 bg-white object-cover" alt="Guest">
+                        <span class="text-slate-700 font-semibold text-xs hidden sm:block">Đăng nhập</span>
+                        <div class="absolute inset-0 z-10 opacity-[0.01] flex items-center justify-center cursor-pointer">
+                            <div class="g_id_signin" data-type="standard" data-size="large" data-theme="outline" data-text="sign_in_with" data-shape="rectangular" data-logo_alignment="left"></div>
+                        </div>
+                    </div>
+                    <button type="button" id="userProfileBtn" aria-label="Tài khoản người dùng" aria-haspopup="true" aria-expanded="false" aria-controls="userDropdown" class="hidden relative cursor-pointer inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-200 hover:border-indigo-400 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" onclick="toggleUserDropdown(event)">
+                        <img id="userAvatar" src="" class="w-9 h-9 rounded-full bg-white object-cover" alt="Avatar">
+                    </button>
+                    <div id="userDropdown" role="menu" class="hidden absolute right-0 top-full mt-2 w-52 bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden z-50">
+                        <div class="px-4 py-2.5 border-b border-slate-100">
+                            <p id="userNameDisplay" class="text-xs font-bold text-slate-800 truncate"></p>
+                            <p id="userEmailDisplay" class="text-[11px] text-slate-500 truncate"></p>
+                        </div>
+                        <button type="button" role="menuitem" onclick="handleLogout()" class="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-rose-600 hover:bg-rose-50 text-xs font-semibold cursor-pointer transition">
+                            <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Đăng xuất
+                        </button>
+                    </div>
                 </div>
             </div>
         </header>
 
         <main class="flex-1 overflow-y-auto p-4 md:p-6 relative custom-scrollbar">
-            <div class="w-full mx-auto 2xl:max-w-[1600px] space-y-5">
-                <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden w-full">
-                    <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3.5 bg-slate-50/70">
-                        <h3 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
-                            <i class="fa-solid fa-mobile-screen text-indigo-600" aria-hidden="true"></i> Cấu hình &amp; Hiệu năng
-                        </h3>
-                        
-                        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full lg:w-auto">
-                            <div class="relative w-full sm:flex-1 lg:w-72">
-                                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none" aria-hidden="true"></i>
-                                <input type="text" id="searchInput" oninput="searchDevices()" placeholder="Tìm tên máy, OS..." aria-label="Tìm tên máy, OS" class="w-full h-9 bg-white border border-slate-200 text-slate-700 font-medium text-xs rounded-lg pl-8 pr-3 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition">
+            <div class="w-full mx-auto 2xl:max-w-[1600px] space-y-4">
+                <section class="bg-white rounded-xl border border-slate-200 overflow-hidden w-full">
+                    <div class="p-4 sm:p-5 border-b border-slate-200 space-y-3.5 bg-slate-50/70">
+                        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
+                            <div>
+                                <h3 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
+                                    <i class="fa-solid fa-mobile-screen text-indigo-600" aria-hidden="true"></i> Danh sách Cấu hình &amp; Tình trạng
+                                </h3>
+                                <p class="text-xs text-slate-500 mt-0.5">Đồng bộ thời gian thực cùng trạng thái mượn/trả hiện tại.</p>
                             </div>
-                            <button type="button" onclick="openDeviceModal()" class="w-full sm:w-auto whitespace-nowrap h-9 px-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm transition flex items-center justify-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                <i class="fa-solid fa-plus" aria-hidden="true"></i> Thêm mới
-                            </button>
+
+                            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full lg:w-auto">
+                                <div class="relative w-full sm:flex-1 lg:w-72">
+                                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none" aria-hidden="true"></i>
+                                    <input type="text" id="searchInput" oninput="applyFilters()" placeholder="Tìm tên máy, OS, người mượn..." aria-label="Tìm tên máy, OS, người mượn" class="w-full h-9 bg-white border border-slate-200 text-slate-700 font-medium text-xs rounded-lg pl-8 pr-3 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition">
+                                </div>
+                                <button type="button" onclick="openDeviceModal()" class="w-full sm:w-auto whitespace-nowrap h-9 px-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm cursor-pointer transition flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                                    <i class="fa-solid fa-plus" aria-hidden="true"></i> Thêm thiết bị
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Filter Chips: Platform & Performance -->
+                        <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+                            <div id="platformFilterChips" class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc theo nền tảng"></div>
+                            <div id="perfFilterChips" class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc theo hiệu năng"></div>
                         </div>
                     </div>
 
-                    <div class="overflow-x-auto min-h-[500px] custom-scrollbar">
-                        <table class="w-full text-xs sm:text-sm text-left text-slate-600 min-w-[700px]">
+                    <div class="overflow-x-auto min-h-[460px] custom-scrollbar">
+                        <table class="portal-table w-full text-xs sm:text-sm text-left text-slate-600 min-w-[780px]">
                             <thead class="text-[11px] text-slate-600 uppercase tracking-wider bg-slate-100 sticky top-0 border-b border-slate-200 font-bold z-10">
                                 <tr>
-                                    <th class="px-5 py-3.5 w-16 text-center">STT</th>
-                                    <th class="px-5 py-3.5">Tên Thiết Bị</th>
-                                    <th class="px-5 py-3.5 w-32">Nền Tảng</th>
-                                    <th class="px-5 py-3.5 w-40">Phiên Bản OS</th>
-                                    <th class="px-5 py-3.5 w-32">Hiệu Năng</th>
-                                    <th class="px-5 py-3.5 w-28 text-center">Thao tác</th>
+                                    <th class="px-4 py-3 w-14 text-center">STT</th>
+                                    <th class="px-4 py-3">Tên Thiết Bị</th>
+                                    <th class="px-4 py-3 w-32">Nền Tảng</th>
+                                    <th class="px-4 py-3 w-36">Phiên Bản OS</th>
+                                    <th class="px-4 py-3 w-32">Hiệu Năng</th>
+                                    <th class="px-4 py-3 w-48">Tình Trạng</th>
+                                    <th class="px-4 py-3 w-24 text-center">Thao tác</th>
                                 </tr>
                             </thead>
-                            <tbody id="deviceTableBody" class="divide-y divide-slate-200 font-medium">
-                                <tr><td colspan="6" class="text-center py-10 text-slate-400 italic">Đang tải dữ liệu từ Firebase...</td></tr>
+                            <tbody id="deviceTableBody" class="font-medium">
+                                <tr><td colspan="7" class="text-center py-12 text-slate-400 italic">Đang tải dữ liệu từ Firebase...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -218,22 +337,23 @@
     </div>
 
     <!-- ================= MODAL THÊM/SỬA THIẾT BỊ ================= -->
-    <div id="deviceModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="deviceModalTitle">
-        <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform transition-all">
+    <div id="deviceModal" onclick="if (event.target === this) closeDeviceModal()" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="deviceModalTitle">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden flex flex-col">
             <div class="px-5 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50/70">
                 <h3 id="deviceModalTitle" class="text-base font-bold text-slate-900 flex items-center gap-2">
                     <i class="fa-solid fa-mobile-button text-indigo-600" aria-hidden="true"></i> Thêm Mới Thiết Bị
                 </h3>
-                <button type="button" onclick="closeDeviceModal()" aria-label="Đóng" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-500 hover:bg-slate-100 transition outline-none">
-                    <i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i>
+                <button type="button" onclick="closeDeviceModal()" aria-label="Đóng" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-500 hover:bg-slate-100 cursor-pointer transition">
+                    <i class="fa-solid fa-xmark text-base" aria-hidden="true"></i>
                 </button>
             </div>
-            
-            <div class="p-5 space-y-4">
+
+            <form onsubmit="event.preventDefault(); saveDevice();" class="p-5 space-y-4">
                 <input type="hidden" id="modalDeviceId">
                 <div>
                     <label for="modalDeviceName" class="block text-xs font-semibold text-slate-700 mb-1.5">Tên Thiết Bị <span class="text-rose-500">*</span></label>
                     <input type="text" id="modalDeviceName" placeholder="VD: iPhone 14 Pro Max" class="w-full h-10 border border-slate-200 rounded-lg px-3 text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition">
+                    <p id="modalDeviceNameError" class="hidden text-xs text-rose-600 font-medium mt-1"></p>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
@@ -257,32 +377,62 @@
                 </div>
                 <div>
                     <label for="modalDeviceOS" class="block text-xs font-semibold text-slate-700 mb-1.5">Phiên Bản OS <span class="text-slate-400 font-normal">(Tùy chọn)</span></label>
-                    <input type="text" id="modalDeviceOS" placeholder="VD: iOS 16.4.1" class="w-full h-10 border border-slate-200 rounded-lg px-3 text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition">
+                    <input type="text" id="modalDeviceOS" placeholder="VD: iOS 17.5" class="w-full h-10 border border-slate-200 rounded-lg px-3 text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition">
                 </div>
-            </div>
 
-            <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex justify-end gap-2.5">
-                <button type="button" onclick="closeDeviceModal()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg transition">Hủy Bỏ</button>
-                <button type="button" id="btnSaveDevice" onclick="saveDevice()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg transition shadow-sm flex items-center gap-1.5">
-                    <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Lưu Thông Tin
-                </button>
-            </div>
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2.5">
+                    <button type="button" onclick="closeDeviceModal()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg cursor-pointer transition">Hủy Bỏ</button>
+                    <button type="submit" id="btnSaveDevice" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg cursor-pointer transition shadow-sm flex items-center gap-1.5">
+                        <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Lưu Thông Tin
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 
-    <!-- Modal Alert -->
-    <div id="customAlertModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="customAlertTitle">
-        <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-sm overflow-hidden p-7 text-center space-y-4">
-            <div id="customAlertIcon" class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl">
-                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+    <!-- ================= CUSTOM CONFIRM MODAL ================= -->
+    <div id="confirmDeleteModal" onclick="if (event.target === this) closeConfirmModal()" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-sm overflow-hidden p-6 space-y-4">
+            <div class="flex items-start gap-3.5">
+                <div class="w-10 h-10 rounded-full badge-danger flex items-center justify-center shrink-0 text-base">
+                    <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+                </div>
+                <div class="min-w-0">
+                    <h3 id="confirmModalTitle" class="text-base font-bold text-slate-900">Xác nhận xóa thiết bị</h3>
+                    <p id="confirmModalMessage" class="text-xs text-slate-600 mt-1 leading-relaxed"></p>
+                </div>
             </div>
-            <h3 class="text-lg font-bold text-slate-800" id="customAlertTitle">Thành công!</h3>
-            <p class="text-sm text-slate-600 font-medium" id="customAlertMessage">Đã thực hiện xong thao tác.</p>
-            <button type="button" onclick="document.getElementById('customAlertModal').classList.add('hidden')" class="w-full px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm transition mt-2">OK</button>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeConfirmModal()" class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg cursor-pointer transition">Hủy</button>
+                <button type="button" id="confirmModalActionBtn" class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg cursor-pointer transition">Xóa thiết bị</button>
+            </div>
         </div>
     </div>
 
     <script>
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function showToast(title, message, isError = false) {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = `toast-enter flex items-start gap-3 p-3.5 bg-white rounded-xl shadow-lg border border-slate-200 border-l-4 ${isError ? 'border-l-rose-500' : 'border-l-emerald-500'} pointer-events-auto w-full sm:w-auto sm:min-w-[300px] max-w-sm`;
+            const iconClass = isError ? 'badge-danger' : 'badge-success';
+            const iconName = isError ? 'fa-triangle-exclamation' : 'fa-check';
+            toast.innerHTML = `
+                <div class="mt-0.5 ${iconClass} rounded-full w-6 h-6 flex items-center justify-center shrink-0"><i class="fa-solid ${iconName} text-[11px]" aria-hidden="true"></i></div>
+                <div class="flex-1 min-w-0">
+                    <h4 class="text-xs font-bold text-slate-900">${escapeHtml(title)}</h4>
+                    <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">${escapeHtml(message)}</p>
+                </div>
+                <button type="button" onclick="this.parentElement.remove()" aria-label="Đóng thông báo" class="text-slate-400 hover:text-slate-600 cursor-pointer"><i class="fa-solid fa-xmark text-xs" aria-hidden="true"></i></button>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => { if (toast.parentElement) toast.remove(); }, 3500);
+        }
+
         function updatePortalThemeBtn() {
             const isDark = document.documentElement.classList.contains('dark-mode');
             const btn = document.getElementById('themeToggleBtn');
@@ -297,8 +447,47 @@
             try { localStorage.setItem('qc_portal_theme', isDark ? 'dark' : 'light'); } catch (e) {}
             updatePortalThemeBtn();
         }
-        document.addEventListener('DOMContentLoaded', updatePortalThemeBtn);
-        // JS ẨN/HIỆN SIDEBAR MOBILE
+
+        function updateAuthUI() {
+            let user = null;
+            try {
+                const parsed = JSON.parse(localStorage.getItem('jira_google_user') || 'null');
+                if (parsed && isAllowedPortalEmail(parsed.email)) user = parsed;
+                else if (parsed) localStorage.removeItem('jira_google_user');
+            } catch (e) { localStorage.removeItem('jira_google_user'); }
+            loggedInUser = user;
+            const loginOption = document.getElementById('loginOption');
+            const profileBtn = document.getElementById('userProfileBtn');
+            const dropdown = document.getElementById('userDropdown');
+            if (user) {
+                loginOption.classList.add('hidden');
+                profileBtn.classList.remove('hidden');
+                document.getElementById('userAvatar').src = user.picture || 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
+                document.getElementById('userNameDisplay').textContent = user.name || 'User';
+                document.getElementById('userEmailDisplay').textContent = user.email || '';
+                profileBtn.title = user.name || user.email;
+            } else {
+                loginOption.classList.remove('hidden');
+                profileBtn.classList.add('hidden');
+            }
+            dropdown.classList.add('hidden');
+            profileBtn.setAttribute('aria-expanded', 'false');
+        }
+        function toggleUserDropdown(event) {
+            event.stopPropagation();
+            const dropdown = document.getElementById('userDropdown');
+            const btn = document.getElementById('userProfileBtn');
+            const open = dropdown.classList.contains('hidden');
+            dropdown.classList.toggle('hidden', !open);
+            btn.setAttribute('aria-expanded', String(open));
+        }
+        function handleLogout() {
+            if (window.google?.accounts?.id) google.accounts.id.disableAutoSelect();
+            localStorage.removeItem('jira_google_user');
+            updateAuthUI();
+            showToast('Đăng xuất', 'Bạn đã đăng xuất khỏi QC Portal.');
+        }
+
         function toggleSidebar() {
             const sidebar = document.getElementById('mainSidebar');
             const overlay = document.getElementById('sidebarOverlay');
@@ -309,7 +498,7 @@
             } else {
                 sidebar.classList.add('-translate-x-full');
                 overlay.classList.add('opacity-0');
-                setTimeout(() => overlay.classList.add('hidden'), 300);
+                setTimeout(() => overlay.classList.add('hidden'), 200);
             }
         }
 
@@ -327,22 +516,114 @@
         try {
             firebase.initializeApp(firebaseConfig);
             db = firebase.firestore();
-        } catch (e) {
-            console.error("Lỗi khởi tạo Firebase:", e);
-        }
+        } catch (e) { console.error("Lỗi khởi tạo Firebase:", e); }
 
         let allDevicesList = [];
+        let activeBorrowMap = new Map(); // deviceName -> borrowerName
+        let selectedPlatform = 'ALL';
+        let selectedPerf = 'ALL';
 
         if (db) {
             db.collection("devices").orderBy("name").onSnapshot((snapshot) => {
                 allDevicesList = [];
+                snapshot.forEach((doc) => allDevicesList.push({ id: doc.id, ...doc.data() }));
+                renderFilterChips();
+                applyFilters();
+            }, (error) => { console.error("Lỗi lấy data:", error); });
+
+            // Subscribe live borrow status
+            db.collection("device_logs").orderBy("createdAt", "desc").onSnapshot((snapshot) => {
+                const map = new Map();
                 snapshot.forEach((doc) => {
-                    allDevicesList.push({ id: doc.id, ...doc.data() });
+                    const log = doc.data();
+                    if (!String(log.trangThai || '').toLowerCase().includes('đã trả')) {
+                        const devName = String(log.thietBi || '').trim();
+                        if (devName && !map.has(devName)) map.set(devName, log.nguoiMuon || 'Đang mượn');
+                    }
                 });
-                renderTable(allDevicesList);
-            }, (error) => {
-                console.error("Lỗi lấy data:", error);
+                activeBorrowMap = map;
+                applyFilters();
+            }, () => {});
+        }
+
+        function normalizePerfValue(val) {
+            const v = String(val || '').trim();
+            if (v.toLowerCase().includes('trung')) return 'Trung';
+            if (v.toLowerCase() === 'mạnh') return 'Mạnh';
+            if (v.toLowerCase() === 'yếu') return 'Yếu';
+            return 'Chưa phân loại';
+        }
+
+        function renderFilterChips() {
+            const platCounts = { ALL: allDevicesList.length, iOS: 0, Android: 0, PC: 0, Khác: 0 };
+            const perfCounts = { ALL: allDevicesList.length, Mạnh: 0, Trung: 0, Yếu: 0 };
+
+            allDevicesList.forEach(d => {
+                const t = String(d.type || 'Khác').toLowerCase();
+                if (t === 'ios') platCounts.iOS++;
+                else if (t === 'android') platCounts.Android++;
+                else if (t === 'pc') platCounts.PC++;
+                else platCounts.Khác++;
+
+                const p = normalizePerfValue(d.performance);
+                if (perfCounts[p] !== undefined) perfCounts[p]++;
             });
+
+            const platContainer = document.getElementById('platformFilterChips');
+            const platItems = [
+                { key: 'ALL', label: 'Tất cả' },
+                { key: 'iOS', label: 'iOS' },
+                { key: 'Android', label: 'Android' },
+                { key: 'PC', label: 'PC' },
+                { key: 'Khác', label: 'Khác' }
+            ].filter(i => i.key === 'ALL' || platCounts[i.key] > 0);
+
+            platContainer.innerHTML = platItems.map(item => `
+                <button type="button" onclick="setPlatformFilter('${item.key}')" class="filter-chip ${selectedPlatform === item.key ? 'is-active' : ''}">
+                    <span>${item.label}</span>
+                    <span class="filter-chip-count tabular-nums">${platCounts[item.key]}</span>
+                </button>
+            `).join('');
+
+            const perfContainer = document.getElementById('perfFilterChips');
+            const perfItems = [
+                { key: 'ALL', label: 'Mọi hiệu năng' },
+                { key: 'Mạnh', label: 'Mạnh' },
+                { key: 'Trung', label: 'Trung bình' },
+                { key: 'Yếu', label: 'Yếu' }
+            ];
+            perfContainer.innerHTML = perfItems.map(item => `
+                <button type="button" onclick="setPerfFilter('${item.key}')" class="filter-chip ${selectedPerf === item.key ? 'is-active' : ''}">
+                    <span>${item.label}</span>
+                    ${item.key !== 'ALL' ? `<span class="filter-chip-count tabular-nums">${perfCounts[item.key]}</span>` : ''}
+                </button>
+            `).join('');
+        }
+
+        function setPlatformFilter(val) { selectedPlatform = val; renderFilterChips(); applyFilters(); }
+        function setPerfFilter(val) { selectedPerf = val; renderFilterChips(); applyFilters(); }
+
+        function applyFilters() {
+            const keyword = (document.getElementById("searchInput")?.value || '').toLowerCase().trim();
+            const filtered = allDevicesList.filter(d => {
+                const t = String(d.type || 'Khác');
+                const p = normalizePerfValue(d.performance);
+                const borrower = activeBorrowMap.get(String(d.name || '').trim()) || '';
+
+                if (selectedPlatform !== 'ALL') {
+                    const matchPlat = selectedPlatform === 'Khác'
+                        ? !['ios', 'android', 'pc'].includes(t.toLowerCase())
+                        : t.toLowerCase() === selectedPlatform.toLowerCase();
+                    if (!matchPlat) return false;
+                }
+                if (selectedPerf !== 'ALL' && p !== selectedPerf) return false;
+                if (keyword) {
+                    const hay = `${d.name || ''} ${t} ${d.osVersion || ''} ${d.performance || ''} ${borrower}`.toLowerCase();
+                    if (!hay.includes(keyword)) return false;
+                }
+                return true;
+            });
+            renderTable(filtered);
         }
 
         function renderTable(data) {
@@ -351,42 +632,48 @@
             tbody.innerHTML = '';
 
             if (data.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-10 text-slate-400 italic">Không tìm thấy thiết bị nào!</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center py-12 text-slate-400 italic">Không tìm thấy thiết bị nào phù hợp bộ lọc.</td></tr>';
                 return;
             }
 
             data.forEach((device, index) => {
                 const tr = document.createElement("tr");
-                tr.className = "hover:bg-indigo-50/40 transition border-b border-slate-100";
-
                 const name = device.name || "Chưa có tên";
                 const type = device.type || "Khác";
-                const osVersion = device.osVersion || "N/A";
-                const perf = device.performance || "Chưa rõ";
+                const osVersion = device.osVersion || "—";
+                const perfNorm = normalizePerfValue(device.performance);
+                const borrower = activeBorrowMap.get(String(name).trim());
 
-                let typeBadge = `<span class="bg-slate-100 text-slate-600 px-2.5 py-1 rounded text-xs font-bold border border-slate-200">${type}</span>`;
-                if (type.toLowerCase() === "ios") typeBadge = `<span class="bg-blue-50 text-blue-700 px-2.5 py-1 rounded text-xs font-bold border border-blue-200"><i class="fa-brands fa-apple mr-1"></i>${type}</span>`;
-                if (type.toLowerCase() === "android") typeBadge = `<span class="bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded text-xs font-bold border border-emerald-200"><i class="fa-brands fa-android mr-1"></i>${type}</span>`;
+                let typeBadge = `<span class="semantic-badge badge-neutral">${escapeHtml(type)}</span>`;
+                if (type.toLowerCase() === "ios") typeBadge = `<span class="semantic-badge badge-info"><i class="fa-brands fa-apple" aria-hidden="true"></i>${escapeHtml(type)}</span>`;
+                else if (type.toLowerCase() === "android") typeBadge = `<span class="semantic-badge badge-success"><i class="fa-brands fa-android" aria-hidden="true"></i>${escapeHtml(type)}</span>`;
+                else if (type.toLowerCase() === "pc") typeBadge = `<span class="semantic-badge badge-neutral"><i class="fa-solid fa-desktop" aria-hidden="true"></i>${escapeHtml(type)}</span>`;
 
-                let perfBadge = `<span class="text-slate-500 font-semibold">${perf}</span>`;
-                if (perf.toLowerCase() === "mạnh") perfBadge = `<span class="text-emerald-600 font-black"><i class="fa-solid fa-bolt mr-1"></i>Mạnh</span>`;
-                if (perf.toLowerCase().includes("trung")) perfBadge = `<span class="text-amber-500 font-black"><i class="fa-solid fa-battery-half mr-1"></i>Trung</span>`;
-                if (perf.toLowerCase() === "yếu") perfBadge = `<span class="text-rose-500 font-black"><i class="fa-solid fa-battery-quarter mr-1"></i>Yếu</span>`;
+                let perfBadge = `<span class="semantic-badge badge-neutral">Chưa phân loại</span>`;
+                if (perfNorm === "Mạnh") perfBadge = `<span class="semantic-badge badge-success"><i class="fa-solid fa-bolt" aria-hidden="true"></i>Mạnh</span>`;
+                else if (perfNorm === "Trung") perfBadge = `<span class="semantic-badge badge-warning"><i class="fa-solid fa-gauge-high" aria-hidden="true"></i>Trung bình</span>`;
+                else if (perfNorm === "Yếu") perfBadge = `<span class="semantic-badge badge-danger"><i class="fa-solid fa-battery-quarter" aria-hidden="true"></i>Yếu</span>`;
+
+                const statusBadge = borrower
+                    ? `<span class="semantic-badge badge-warning max-w-[190px]" title="Đang mượn bởi ${escapeHtml(borrower)}"><i class="fa-solid fa-user-clock" aria-hidden="true"></i><span class="truncate">${escapeHtml(borrower)}</span></span>`
+                    : `<span class="semantic-badge badge-success"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>Sẵn sàng</span>`;
 
                 const deviceStr = encodeURIComponent(JSON.stringify(device));
+                const safeNameAttr = escapeHtml(name).replace(/'/g, "\\'");
 
                 tr.innerHTML = `
-                    <td class="px-5 py-4 text-center font-mono text-slate-400">${index + 1}</td>
-                    <td class="px-5 py-4 font-bold text-indigo-900">${name}</td>
-                    <td class="px-5 py-4 whitespace-nowrap">${typeBadge}</td>
-                    <td class="px-5 py-4 font-mono text-slate-700 font-semibold text-xs">${osVersion}</td>
-                    <td class="px-5 py-4 whitespace-nowrap">${perfBadge}</td>
-                    <td class="px-5 py-4 text-center whitespace-nowrap">
-                        <button onclick="openDeviceModal('${deviceStr}')" class="text-indigo-500 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 p-2 rounded-lg transition mr-1.5" title="Sửa">
-                            <i class="fa-solid fa-pen"></i>
+                    <td class="px-4 py-3.5 text-center font-mono text-xs text-slate-400 tabular-nums">${index + 1}</td>
+                    <td class="px-4 py-3.5 font-semibold text-slate-900">${escapeHtml(name)}</td>
+                    <td class="px-4 py-3.5 whitespace-nowrap">${typeBadge}</td>
+                    <td class="px-4 py-3.5 font-mono text-slate-600 text-xs">${escapeHtml(osVersion)}</td>
+                    <td class="px-4 py-3.5 whitespace-nowrap">${perfBadge}</td>
+                    <td class="px-4 py-3.5 whitespace-nowrap">${statusBadge}</td>
+                    <td class="px-4 py-3.5 text-center whitespace-nowrap">
+                        <button type="button" onclick="openDeviceModal('${deviceStr}')" aria-label="Sửa ${escapeHtml(name)}" title="Sửa" class="w-8 h-8 inline-flex items-center justify-center text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg cursor-pointer transition mr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                            <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
                         </button>
-                        <button onclick="deleteDevice('${device.id}', '${name.replace(/'/g, "\\'")}')" class="text-rose-500 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 p-2 rounded-lg transition" title="Xóa">
-                            <i class="fa-solid fa-trash"></i>
+                        <button type="button" onclick="confirmDeleteDevice('${escapeHtml(device.id)}', '${safeNameAttr}')" aria-label="Xóa ${escapeHtml(name)}" title="Xóa" class="w-8 h-8 inline-flex items-center justify-center text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg cursor-pointer transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500">
+                            <i class="fa-solid fa-trash text-xs" aria-hidden="true"></i>
                         </button>
                     </td>
                 `;
@@ -394,46 +681,38 @@
             });
         }
 
-        function searchDevices() {
-            const keyword = document.getElementById("searchInput").value.toLowerCase();
-            const filtered = allDevicesList.filter(d => 
-                (d.name && d.name.toLowerCase().includes(keyword)) ||
-                (d.type && d.type.toLowerCase().includes(keyword)) ||
-                (d.osVersion && d.osVersion.toLowerCase().includes(keyword)) ||
-                (d.performance && d.performance.toLowerCase().includes(keyword))
-            );
-            renderTable(filtered);
-        }
-
         function openDeviceModal(deviceStr = null) {
             const modal = document.getElementById('deviceModal');
             const title = document.getElementById('deviceModalTitle');
             const idInput = document.getElementById('modalDeviceId');
             const nameInput = document.getElementById('modalDeviceName');
+            const nameErr = document.getElementById('modalDeviceNameError');
             const typeInput = document.getElementById('modalDeviceType');
             const osInput = document.getElementById('modalDeviceOS');
             const perfInput = document.getElementById('modalDevicePerf');
 
+            nameErr.classList.add('hidden');
+            nameErr.textContent = '';
+
             if (deviceStr) {
                 const device = JSON.parse(decodeURIComponent(deviceStr));
-                title.innerHTML = '<i class="fa-solid fa-pen text-indigo-600"></i> Chỉnh Sửa Thiết Bị';
+                title.innerHTML = '<i class="fa-solid fa-pen text-indigo-600" aria-hidden="true"></i> Chỉnh Sửa Thiết Bị';
                 idInput.value = device.id;
-                nameInput.value = device.name;
-                typeInput.value = device.type || "Khác";
-                osInput.value = device.osVersion || "";
-                
-                let p = device.performance;
-                if (p === 'Trung') p = 'Trung bình';
-                perfInput.value = p || "Chưa phân loại";
+                nameInput.value = device.name || '';
+                typeInput.value = ['iOS', 'Android', 'PC', 'Khác'].includes(device.type) ? device.type : 'Khác';
+                osInput.value = device.osVersion || '';
+                // Fixed bug: keep option value "Trung" consistent with <option value="Trung">
+                perfInput.value = normalizePerfValue(device.performance);
             } else {
-                title.innerHTML = '<i class="fa-solid fa-mobile-button text-indigo-600"></i> Thêm Mới Thiết Bị';
-                idInput.value = "";
-                nameInput.value = "";
-                typeInput.value = "iOS";
-                osInput.value = "";
-                perfInput.value = "Mạnh";
+                title.innerHTML = '<i class="fa-solid fa-mobile-button text-indigo-600" aria-hidden="true"></i> Thêm Mới Thiết Bị';
+                idInput.value = '';
+                nameInput.value = '';
+                typeInput.value = 'iOS';
+                osInput.value = '';
+                perfInput.value = 'Mạnh';
             }
             modal.classList.remove('hidden');
+            setTimeout(() => nameInput.focus(), 20);
         }
 
         function closeDeviceModal() { document.getElementById('deviceModal').classList.add('hidden'); }
@@ -441,56 +720,78 @@
         function saveDevice() {
             const id = document.getElementById('modalDeviceId').value;
             const name = document.getElementById('modalDeviceName').value.trim();
+            const nameErr = document.getElementById('modalDeviceNameError');
             const type = document.getElementById('modalDeviceType').value;
             const os = document.getElementById('modalDeviceOS').value.trim();
-            let perf = document.getElementById('modalDevicePerf').value;
+            const perf = normalizePerfValue(document.getElementById('modalDevicePerf').value);
 
-            if (perf === 'Trung bình') perf = 'Trung';
-
-            if (!name) { showAlert('Lỗi', 'Vui lòng nhập Tên thiết bị!', true); return; }
+            if (!name) {
+                nameErr.textContent = 'Vui lòng nhập Tên thiết bị.';
+                nameErr.classList.remove('hidden');
+                document.getElementById('modalDeviceName').focus();
+                return;
+            }
+            nameErr.classList.add('hidden');
 
             const btn = document.getElementById('btnSaveDevice');
             const origHTML = btn.innerHTML;
             btn.disabled = true;
-            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Đang lưu...`;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Đang lưu...';
 
             const deviceData = { name: name, type: type, osVersion: os, performance: perf };
-
-            if (id) {
-                db.collection("devices").doc(id).update(deviceData)
-                .then(() => { closeDeviceModal(); showAlert('Thành công', `Đã cập nhật: ${name}`); })
-                .catch(err => { console.error(err); showAlert('Lỗi', 'Không thể cập nhật thiết bị!', true); })
-                .finally(() => { btn.disabled = false; btn.innerHTML = origHTML; });
-            } else {
-                db.collection("devices").add(deviceData)
-                .then(() => { closeDeviceModal(); showAlert('Thành công', `Đã thêm mới: ${name}`); })
-                .catch(err => { console.error(err); showAlert('Lỗi', 'Không thể thêm thiết bị mới!', true); })
-                .finally(() => { btn.disabled = false; btn.innerHTML = origHTML; });
-            }
+            const op = id ? db.collection("devices").doc(id).update(deviceData) : db.collection("devices").add(deviceData);
+            op.then(() => {
+                closeDeviceModal();
+                showToast('Thành công', id ? `Đã cập nhật thiết bị: ${name}` : `Đã thêm mới thiết bị: ${name}`);
+            }).catch(err => {
+                console.error(err);
+                showToast('Lỗi lưu dữ liệu', 'Không thể lưu thông tin thiết bị!', true);
+            }).finally(() => {
+                btn.disabled = false;
+                btn.innerHTML = origHTML;
+            });
         }
 
-        function deleteDevice(id, name) {
-            if (confirm(`⚠️ Bạn có chắc chắn muốn xóa thiết bị [${name}] không?\nHành động này không thể hoàn tác.`)) {
-                db.collection("devices").doc(id).delete()
-                .then(() => { showAlert('Đã Xóa', `Thiết bị [${name}] đã được xóa khỏi hệ thống.`); })
-                .catch(err => { console.error("Lỗi xóa:", err); showAlert('Lỗi', 'Không thể xóa thiết bị này!', true); });
-            }
+        let pendingDeleteTarget = null;
+        function confirmDeleteDevice(id, name) {
+            pendingDeleteTarget = { id, name };
+            document.getElementById('confirmModalMessage').textContent = `Bạn có chắc chắn muốn xóa thiết bị "${name}" không? Hành động này không thể hoàn tác.`;
+            const actionBtn = document.getElementById('confirmModalActionBtn');
+            actionBtn.onclick = executeDeleteDevice;
+            document.getElementById('confirmDeleteModal').classList.remove('hidden');
+        }
+        function closeConfirmModal() {
+            pendingDeleteTarget = null;
+            document.getElementById('confirmDeleteModal').classList.add('hidden');
+        }
+        function executeDeleteDevice() {
+            if (!pendingDeleteTarget || !db) return;
+            const { id, name } = pendingDeleteTarget;
+            closeConfirmModal();
+            db.collection("devices").doc(id).delete()
+                .then(() => showToast('Đã xóa thiết bị', `Thiết bị "${name}" đã được xóa khỏi hệ thống.`))
+                .catch(err => { console.error("Lỗi xóa:", err); showToast('Lỗi xóa thiết bị', 'Không thể xóa thiết bị này!', true); });
         }
 
-        function showAlert(title, message, isError = false) {
-            const modal = document.getElementById('customAlertModal');
-            document.getElementById('customAlertTitle').innerText = title;
-            document.getElementById('customAlertMessage').innerText = message;
-            const iconContainer = document.getElementById('customAlertIcon');
-            if (isError) {
-                iconContainer.className = "w-20 h-20 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto text-4xl shadow-inner";
-                iconContainer.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
-            } else {
-                iconContainer.className = "w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-4xl shadow-inner";
-                iconContainer.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
-            }
-            modal.classList.remove('hidden');
-        }
+        document.addEventListener('DOMContentLoaded', () => {
+            updatePortalThemeBtn();
+            updateAuthUI();
+            document.addEventListener('click', (e) => {
+                const btn = document.getElementById('userProfileBtn');
+                const dd = document.getElementById('userDropdown');
+                if (btn && dd && !btn.contains(e.target) && !dd.contains(e.target)) {
+                    dd.classList.add('hidden');
+                    btn.setAttribute('aria-expanded', 'false');
+                }
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    closeDeviceModal();
+                    closeConfirmModal();
+                }
+            });
+        });
+        window.addEventListener('storage', (e) => { if (e.key === 'jira_google_user') updateAuthUI(); });
     </script>
 </body>
 </html>
