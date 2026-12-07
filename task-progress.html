@@ -17,24 +17,10 @@
     }
 
     var pageUrl = new URL(window.location.href);
-    var now = Date.now();
-    var freshTs = Number(pageUrl.searchParams.get('_fresh') || 0);
-    var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-    var isReload = nav ? nav.type === 'reload' : false;
-
-    if (!freshTs || (now - freshTs > 5000) || (isReload && now - freshTs > 1500)) {
-      pageUrl.searchParams.set('_fresh', String(now));
-      window.location.replace(pageUrl.toString());
-      return;
+    if (pageUrl.searchParams.has('_fresh')) {
+      pageUrl.searchParams.delete('_fresh');
+      window.history.replaceState(null, '', pageUrl.pathname + pageUrl.search + pageUrl.hash);
     }
-
-    window.addEventListener('DOMContentLoaded', function () {
-      var cleanUrl = new URL(window.location.href);
-      if (cleanUrl.searchParams.has('_fresh')) {
-        cleanUrl.searchParams.delete('_fresh');
-        window.history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
-      }
-    });
   })();
   </script>
   <meta name="theme-color" content="#f8fafc">
@@ -741,6 +727,52 @@
       .gas-auth-badge { display:none; }
       .config-fields, .source-fields { grid-template-columns:1fr; }
     }
+
+    /* === UNIFIED PORTAL DESIGN SYSTEM OVERRIDES === */
+    :root { --surface-bg: #f8fafc; --page: #f8fafc; }
+    .app-sidebar {
+      background: #020617 !important;
+      background-image: none !important;
+      border-right: 1px solid rgba(30, 41, 59, 0.85) !important;
+      box-shadow: none !important;
+    }
+    .sidebar-brand {
+      height: 64px !important; min-height: 64px !important;
+      background: transparent !important;
+      backdrop-filter: none !important;
+      border-bottom: 1px solid rgba(30, 41, 59, 0.85) !important;
+    }
+    .sidebar-nav a {
+      padding: 10px 12px !important; border-radius: 8px !important;
+      background: transparent !important; backdrop-filter: none !important;
+      border: 0 !important; color: #cbd5e1 !important;
+    }
+    .sidebar-nav a:hover { background: rgba(30, 41, 59, 0.8) !important; color: #ffffff !important; }
+    .sidebar-nav a[aria-current="page"] {
+      background: #4f46e5 !important; color: #ffffff !important;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15) !important;
+    }
+    .topbar { height: 64px !important; min-height: 64px !important; flex: 0 0 64px !important; }
+    .panel { border-radius: 12px !important; box-shadow: none !important; }
+    .modal, .mapping-modal, .qv-modal, .refresh-progress { border-radius: 14px !important; }
+    .workspace-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 14px; margin-bottom: 18px;
+    }
+    .workspace-header-copy h1 { margin: 0; font-size: clamp(20px, 2.4vw, 24px); letter-spacing: -0.025em; }
+    .workspace-header-copy p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .workspace-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .lookup-panel { margin-top: 0 !important; }
+    .task-chart-measure { gap: 10px; }
+    .task-chart-track { height: 10px !important; border-radius: 999px !important; background: var(--surface-muted) !important; }
+    .task-chart-bar { border-radius: 999px !important; min-width: 0 !important; }
+    .task-chart-pct { min-width: 44px; font-size: 11px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
+    .task-chart-total { min-width: 68px !important; font-size: 11px !important; color: var(--muted) !important; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .config-panel-head { flex-wrap: wrap; }
+    .config-panel-footer {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 20px; border-top: 1px solid var(--line); background: var(--soft);
+    }
   </style>
 </head>
 <body>
@@ -800,29 +832,66 @@
       </div>
     </div>
   </header>
-  <main>
-    <section class="intro">
-      <h1>Tạo sheet báo cáo</h1>
-      <p>Tạo report mới bằng cách nhân bản tab mẫu để giữ nguyên định dạng, dropdown dạng chip và các ô merge. Việc tạo sheet không quét folder Test Case.</p>
-    </section>
-
-    <section class="dashboard-grid" aria-label="Thao tác report">
-      <section class="panel bottom-bar">
-        <div><h2>Tạo report mới</h2><p>Nhân bản tab mẫu để giữ nguyên định dạng, dropdown dạng chip và ô merge. Chọn các task cần có trong report; mặc định hệ thống chọn tất cả task trong mẫu.</p><span class="selection-count">Không quét folder Test Case khi tạo report.</span></div>
-        <button type="button" class="button button-primary" onclick="openSetupModal()"><i class="fa-solid fa-file-circle-plus"></i> Tạo report theo mẫu</button>
-      </section>
-      <div class="dashboard-side">
-        <section class="panel action-card config-launch">
-          <div><h2>Cập nhật report hiện có</h2><p>Tải cấu hình report để cập nhật số liệu và status.</p></div>
-          <button type="button" class="button button-secondary" onclick="openSheetConfigModal()"><i class="fa-solid fa-sliders"></i> Mở cấu hình</button>
-        </section>
-        <section class="panel action-card mapping-launch">
-          <div><h2>Mapping task với file Test Case</h2><p>Thêm, sửa hoặc xóa mapping khi task hay tên file thay đổi.</p></div>
-          <button type="button" class="button button-secondary" onclick="openMappingModal()"><i class="fa-solid fa-list-check"></i> Xem chi tiết mapping</button>
-        </section>
+  <main class="custom-scrollbar">
+    <section class="workspace-header">
+      <div class="workspace-header-copy">
+        <h1>Quản lý &amp; Cập nhật Sheet Report</h1>
+        <p>Tra cứu tab report, đồng bộ trạng thái bug từ Jira và xem nhanh file Test Case trực tiếp tại đây.</p>
+      </div>
+      <div class="workspace-header-actions">
+        <button type="button" class="button button-secondary" onclick="openMappingModal()"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Quản lý Mapping</button>
+        <button type="button" class="button button-primary" onclick="openSetupModal()"><i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i> Tạo report mới</button>
       </div>
     </section>
+
+    <div class="gas-auth-inline-box" data-gas-auth-alert hidden>
+      <span><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Tài khoản Google trên trình duyệt chưa cấp đủ quyền Google Sheet &amp; Drive.</span>
+      <button type="button" class="gas-auth-btn" onclick="authorizeReportGasPopup(() => { if (document.getElementById('configSheetName').value.trim()) loadExistingConfig(); })"><i class="fa-solid fa-key" aria-hidden="true"></i> Cấp quyền Sheet/Drive</button>
+    </div>
+
     <div id="message" class="message" role="status" aria-live="polite"></div>
+
+    <!-- TRA CỨU SHEET REPORT TRỰC TIẾP TRÊN WORKSPACE -->
+    <section class="panel lookup-panel" aria-labelledby="configLookupTitle">
+      <h2 id="configLookupTitle">Tải cấu hình &amp; tiến độ từ Google Sheet</h2>
+      <p>Nhập tên tab report (VD: 9648) để xem tiến độ từng task, kiểm tra bug Jira và cập nhật số liệu mới nhất.</p>
+      <div class="lookup-row">
+        <div class="field"><label for="configSheetName">Tên sheet cần tải</label><input id="configSheetName" type="text" placeholder="Ví dụ: 9648" autocomplete="off"></div>
+        <button type="button" id="loadConfigButton" class="button button-primary" onclick="loadExistingConfig()"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Xem tiến độ</button>
+      </div>
+    </section>
+
+    <!-- KẾT QUẢ TIẾN ĐỘ & CẤU HÌNH SHEET -->
+    <section id="configPanel" class="panel config-panel" hidden>
+      <header class="config-panel-head">
+        <div>
+          <h2 id="configPanelTitle">Cấu hình sheet</h2>
+          <p>Bấm vào tên task để xem nhanh file Test Case tương ứng trong folder.</p>
+        </div>
+        <button type="button" id="refreshDataButton" class="button button-primary" onclick="refreshExistingData()"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Cập nhật &amp; lưu</button>
+      </header>
+      <div class="config-panel-body">
+        <div id="folderAccessStatusBox" class="folder-access-bar" hidden></div>
+        <div class="field config-folder"><label for="configFolderUrl">Link folder Test Case (ô A1)</label><input id="configFolderUrl" type="url" placeholder="https://drive.google.com/drive/folders/…"></div>
+        <section class="jira-sync-section" id="jiraSyncSection">
+          <div class="jira-sync-head">
+            <div class="jira-sync-title">
+              <i class="fa-brands fa-jira" aria-hidden="true"></i>
+              <span>Project Jira gần đây (Kiểm tra Bug)</span>
+            </div>
+            <span id="jiraSyncStatusBadge" class="jira-status-badge">Chưa chọn project</span>
+          </div>
+          <p class="jira-sync-desc">Chọn project Jira gần đây để tải ticket. Hệ thống chỉ lấy các ticket có trạng thái <strong>To Do, In Progress và Fixed/Done</strong> (giống trang Báo Cáo Daily), sau đó so sánh Tag với tên task để chuyển thành <strong>Failed</strong> khi <strong>remaining = 0</strong>.</p>
+          <div id="jiraRecentProjectsList" class="jira-recent-list"></div>
+          <div id="jiraActiveProjectInfo" class="jira-active-info" hidden></div>
+        </section>
+        <div id="configRows" class="config-list"></div>
+      </div>
+      <footer id="configModalFooter" class="config-panel-footer" hidden>
+        <span id="configModalFooterNote" class="config-modal-footer-note">Bấm vào tên task để xem nhanh file Test Case · Bấm “Cập nhật &amp; lưu” để làm mới data từ folder.</span>
+        <button type="button" class="button button-primary" onclick="refreshExistingData()"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Cập nhật &amp; lưu</button>
+      </footer>
+    </section>
   </main>
   </div>
 
@@ -851,55 +920,6 @@
         <p class="hint">File cần nằm trực tiếp trong folder Test Case. Với task nhiều thiết bị, ghi rõ iOS Safari, iOS Chrome, Android Chrome, iOS hoặc Android trong tên task để lấy đúng sheet/device mới nhất.</p>
         <div id="taskMappingList" class="mapping-list" aria-live="polite"><div class="config-empty">Bấm “Xem chi tiết mapping” để tải danh sách.</div></div>
       </div>
-    </section>
-  </div>
-
-  <div id="sheetConfigModal" class="config-modal-backdrop" role="presentation" onclick="handleSheetConfigBackdrop(event)">
-    <section class="config-modal" role="dialog" aria-modal="true" aria-labelledby="sheetConfigModalTitle">
-      <header class="config-modal-head">
-        <h2 id="sheetConfigModalTitle">Xem hoặc chỉnh sửa cấu hình sheet</h2>
-        <button type="button" class="button button-icon" aria-label="Đóng" onclick="closeSheetConfigModal()"><i class="fa-solid fa-xmark"></i></button>
-      </header>
-      <div class="config-modal-body">
-        <div class="gas-auth-inline-box" style="margin-top:12px;" data-gas-auth-alert hidden>
-          <span><i class="fa-solid fa-triangle-exclamation"></i> Tài khoản Google trên trình duyệt chưa cấp đủ quyền Google Sheet &amp; Drive.</span>
-          <button type="button" class="gas-auth-btn" onclick="authorizeReportGasPopup(() => { if (document.getElementById('configSheetName').value.trim()) loadExistingConfig(); })"><i class="fa-solid fa-key"></i> Cấp quyền Sheet/Drive</button>
-        </div>
-        <section class="panel lookup-panel" aria-labelledby="configLookupTitle">
-          <h2 id="configLookupTitle">Tải cấu hình từ Google Sheet</h2>
-          <p>Nhập tên tab report để xem dữ liệu, status và sheet nguồn hiện tại.</p>
-          <div class="lookup-row">
-            <div class="field"><label for="configSheetName">Tên sheet cần tải</label><input id="configSheetName" type="text" placeholder="Ví dụ: 9648" autocomplete="off"></div>
-            <button type="button" id="loadConfigButton" class="button button-secondary" onclick="loadExistingConfig()"><i class="fa-solid fa-magnifying-glass"></i> Xem cấu hình</button>
-          </div>
-        </section>
-        <section id="configPanel" class="panel config-panel" hidden>
-          <header class="config-panel-head">
-            <div><h2 id="configPanelTitle">Cấu hình sheet</h2><p>Bấm vào tên task trên biểu đồ để xem nhanh file Test Case tương ứng trong folder.</p></div>
-          </header>
-          <div class="config-panel-body">
-            <div id="folderAccessStatusBox" class="folder-access-bar" hidden></div>
-            <div class="field config-folder"><label for="configFolderUrl">Link folder Test Case (ô A1)</label><input id="configFolderUrl" type="url" placeholder="https://drive.google.com/drive/folders/…"></div>
-            <section class="jira-sync-section" id="jiraSyncSection">
-              <div class="jira-sync-head">
-                <div class="jira-sync-title">
-                  <i class="fa-brands fa-jira"></i>
-                  <span>Project Jira gần đây (Kiểm tra Bug)</span>
-                </div>
-                <span id="jiraSyncStatusBadge" class="jira-status-badge">Chưa chọn project</span>
-              </div>
-              <p class="jira-sync-desc">Chọn project Jira gần đây để tải ticket. Hệ thống chỉ lấy các ticket có trạng thái <strong>To Do, In Progress và Fixed/Done</strong> (giống trang Báo Cáo Daily), sau đó mới so sánh Tag với tên task để chuyển thành <strong>Failed</strong> khi <strong>remaining = 0</strong>.</p>
-              <div id="jiraRecentProjectsList" class="jira-recent-list"></div>
-              <div id="jiraActiveProjectInfo" class="jira-active-info" hidden></div>
-            </section>
-            <div id="configRows" class="config-list"></div>
-          </div>
-        </section>
-      </div>
-      <footer id="configModalFooter" class="config-modal-footer" hidden>
-        <span id="configModalFooterNote" class="config-modal-footer-note">Bấm vào tên task để xem nhanh file Test Case · Bấm “Cập nhật &amp; lưu” để làm mới data từ folder.</span>
-        <button type="button" id="refreshDataButton" class="button button-primary" onclick="refreshExistingData()"><i class="fa-solid fa-rotate"></i> Cập nhật &amp; lưu</button>
-      </footer>
     </section>
   </div>
 
@@ -1233,7 +1253,7 @@
         await verifySheetFolderAccess(loadedReportConfig.sheetName);
       } else {
         const sheetInputVal = document.getElementById('configSheetName')?.value.trim();
-        if (sheetInputVal && document.getElementById('sheetConfigModal')?.classList.contains('show')) {
+        if (sheetInputVal) {
           loadExistingConfig();
         }
       }
@@ -2307,11 +2327,10 @@
     }
     function openSheetConfigModal() {
       renderRecentJiraProjects();
-      document.getElementById('sheetConfigModal').classList.add('show');
-      setTimeout(() => document.getElementById('configSheetName').focus(), 0);
+      document.getElementById('configSheetName')?.focus();
     }
-    function closeSheetConfigModal() { document.getElementById('sheetConfigModal').classList.remove('show'); }
-    function handleSheetConfigBackdrop(event) { if (event.target.id === 'sheetConfigModal') closeSheetConfigModal(); }
+    function closeSheetConfigModal() {}
+    function handleSheetConfigBackdrop() {}
     function openMappingModal() {
       document.getElementById('mappingModal').classList.add('show');
       loadTaskMappings();
@@ -2654,31 +2673,38 @@
       const root = document.getElementById('configRows');
       if (!rows.length) { root.innerHTML = '<div class="task-chart-empty">Sheet chưa có task nào để hiển thị.</div>'; return; }
 
-      const getTotal = item => {
-        const match = String(item.value || '').replace(/,/g, '').match(/\/\s*(\d+)/);
-        return match ? Number(match[1]) : 0;
+      const parseMetrics = item => {
+        const match = String(item.value || '').replace(/,/g, '').match(/^\s*(\d+)\s*\/\s*(\d+)/);
+        if (!match) return { rem: 0, total: 0, done: 0, pct: 0 };
+        const rem = Number(match[1]);
+        const total = Number(match[2]);
+        const done = Math.max(0, total - rem);
+        const pct = total > 0 ? Math.min(100, Math.max(0, Math.round((done / total) * 100))) : 0;
+        return { rem, total, done, pct };
       };
+      const getTotal = item => parseMetrics(item).total;
       const normalizeStatus = status => String(status || 'remaining').trim().toLowerCase();
-      const maxTotal = Math.max(1, ...rows.map(getTotal));
       const statuses = [...new Set([...TASK_STATUS_ORDER, ...rows.map(item => normalizeStatus(item.status))])];
       const legend = TASK_STATUS_ORDER.map(status => '<span class="chart-legend-item"><i class="chart-legend-swatch" style="background:' + TASK_STATUS_COLORS[status] + '"></i>' + escapeHtml(TASK_STATUS_LABELS[status]) + '</span>').join('');
       const groups = statuses.map(status => ({ status, items: rows.filter(item => normalizeStatus(item.status) === status) })).filter(group => group.items.length);
 
       root.innerHTML = '<div class="task-chart-toolbar"><div class="chart-legend" aria-label="Chú giải status">' + legend + '</div><span class="chart-instruction"><i class="fa-regular fa-eye"></i> Bấm vào tên task để xem nhanh file Test Case trong folder.</span></div>' +
-        '<div class="task-chart-axis"><span>Task</span><span class="task-chart-axis-label"><span>Số lượng test case</span><span>0 — ' + maxTotal.toLocaleString('vi-VN') + '</span></span></div>' +
+        '<div class="task-chart-axis"><span>Task</span><span class="task-chart-axis-label"><span>Tiến độ hoàn thành (%)</span><span>Còn lại / Tổng</span></span></div>' +
         '<div class="task-chart-groups">' + groups.map(group => {
           const groupTotal = group.items.reduce((sum, item) => sum + getTotal(item), 0);
           const groupColor = TASK_STATUS_COLORS[group.status] || TASK_STATUS_COLORS.remaining;
           const groupLabel = TASK_STATUS_LABELS[group.status] || group.status;
           const taskRows = group.items.map(item => {
-            const rowNumber = Number(item.row), name = String(item.name || ''), status = normalizeStatus(item.status), total = getTotal(item);
-            const width = total ? Math.max(1.5, total / maxTotal * 100) : 1.5;
+            const rowNumber = Number(item.row), name = String(item.name || ''), status = normalizeStatus(item.status);
+            const m = parseMetrics(item);
+            const width = m.total > 0 ? m.pct : (status === 'done' ? 100 : 0);
             const color = TASK_STATUS_COLORS[status] || TASK_STATUS_COLORS.remaining;
             const mappedFile = String(item.testcaseFile || '').trim();
             const pillHtml = mappedFile
               ? '<span class="task-quickview-pill"><i class="fa-regular fa-eye"></i> Xem file</span>'
               : '<span class="task-quickview-pill is-unmapped">Chưa map file</span>';
             const fileMeta = mappedFile ? (' · File: ' + escapeHtml(mappedFile)) : '';
+            const countLabel = m.total > 0 ? (m.rem + ' / ' + m.total) : '—';
             return '<article class="task-chart-row" data-config-row="' + rowNumber + '" data-suite-name="' + escapeHtml(name) + '" data-status="' + escapeHtml(status) + '" tabindex="0" role="button" aria-label="Xem nhanh file testcase của task ' + escapeHtml(name) + '" onclick="openTaskTestcaseQuickView(' + rowNumber + ')" onkeydown="handleTaskQuickViewKey(event,' + rowNumber + ')">' +
               '<div class="task-chart-name-wrap">' +
                 '<div class="task-chart-name-row">' +
@@ -2688,9 +2714,9 @@
                   '</button>' +
                   pillHtml +
                 '</div>' +
-                '<span class="task-chart-meta" title="Remaining / total: ' + escapeHtml(item.value || '—') + ' · Sheet nguồn: ' + escapeHtml(item.sourceTab || 'Chưa cập nhật') + fileMeta + '">Remaining / total: ' + escapeHtml(item.value || '—') + ' · Sheet nguồn: ' + escapeHtml(item.sourceTab || 'Chưa cập nhật') + '</span>' +
+                '<span class="task-chart-meta" title="Sheet nguồn: ' + escapeHtml(item.sourceTab || 'Chưa cập nhật') + fileMeta + '">Sheet nguồn: ' + escapeHtml(item.sourceTab || 'Chưa cập nhật') + fileMeta + '</span>' +
               '</div>' +
-              '<div class="task-chart-measure"><div class="task-chart-track" aria-hidden="true"><span class="task-chart-bar" style="width:' + width + '%;background:' + color + '"></span></div><strong class="task-chart-total">' + total.toLocaleString('vi-VN') + '</strong></div>' +
+              '<div class="task-chart-measure"><div class="task-chart-track" aria-hidden="true"><span class="task-chart-bar" style="width:' + width + '%;background:' + color + '"></span></div><span class="task-chart-pct">' + width + '%</span><strong class="task-chart-total">' + escapeHtml(countLabel) + '</strong></div>' +
             '</article>';
           }).join('');
           return '<section class="task-chart-group" aria-label="Nhóm ' + escapeHtml(groupLabel) + '"><header class="task-chart-group-head"><strong class="task-chart-group-title"><i class="task-chart-group-dot" style="background:' + groupColor + '"></i>' + escapeHtml(groupLabel) + '</strong><span class="task-chart-group-summary">' + group.items.length + ' task · ' + groupTotal.toLocaleString('vi-VN') + ' test case</span></header><div class="task-chart-rows">' + taskRows + '</div></section>';
@@ -3354,15 +3380,7 @@
       updateAuthUI();
 
       document.getElementById('setupModal').addEventListener('keydown', event => { if (event.key === 'Escape') closeSetupModal(); });
-      document.getElementById('sheetConfigModal').addEventListener('keydown', event => {
-        if (event.key === 'Escape') {
-          if (document.getElementById('testcaseQuickViewModal')?.classList.contains('show')) {
-            closeTestcaseQuickView();
-            return;
-          }
-          closeSheetConfigModal();
-        }
-      });
+      renderRecentJiraProjects();
       document.getElementById('mappingModal').addEventListener('keydown', event => { if (event.key === 'Escape') closeMappingModal(); });
       document.addEventListener('keydown', event => {
         if (event.key === 'Escape' && document.getElementById('testcaseQuickViewModal')?.classList.contains('show')) {
