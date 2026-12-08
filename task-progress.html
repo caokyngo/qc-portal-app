@@ -773,9 +773,30 @@
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
       padding: 14px 20px; border-top: 1px solid var(--line); background: var(--soft);
     }
+    /* Animate UI press feedback tokens: scale.press (0.97), quick ease-out. */
+    :where(button[aria-label]) { min-inline-size:44px; min-block-size:44px; }
+    button:not(:disabled), a[href] { transition-property:scale,color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter; }
+    :where(button:not(:disabled), a[href]) { transition-duration:120ms; transition-timing-function:cubic-bezier(0.23,1,0.32,1); }
+    :where(button:not(:disabled), a[href]):active { scale:0.97; }
+    .mapping-modal-backdrop.show .mapping-modal,
+    .qv-modal-backdrop.show .qv-modal,
+    .modal-backdrop.show .modal,
+    .config-modal-backdrop.show .config-modal,
+    .refresh-progress-backdrop.show .refresh-progress { animation:qc-dialog-in 220ms cubic-bezier(0.215,0.61,0.355,1) both; }
+    [role="menu"]:not(.auth-hidden) { transform-origin:top right; animation:qc-menu-in 160ms cubic-bezier(0.23,1,0.32,1) both; }
+    @keyframes qc-dialog-in { from { opacity:0; transform:translateY(8px) scale(0.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+    @keyframes qc-menu-in { from { opacity:0; transform:translateY(-4px) scale(0.97); } to { opacity:1; transform:translateY(0) scale(1); } }
+    .qc-skip-link { position:fixed; z-index:1000; top:8px; left:8px; transform:translateY(-150%); padding:10px 14px; border-radius:8px; background:#0f172a; color:#fff; font-size:14px; font-weight:600; box-shadow:0 4px 16px rgb(15 23 42 / 20%); }
+    .qc-skip-link:focus { transform:translateY(0); outline:2px solid #818cf8; outline-offset:2px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior:auto !important; animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important; }
+      :where(button:not(:disabled), a[href]):active { scale:1; }
+      .qc-skip-link { transition:none !important; }
+    }
   </style>
 </head>
 <body>
+  <a class="qc-skip-link" href="#main-content">Bỏ qua điều hướng, đến nội dung</a>
   <div id="sidebarOverlay" class="sidebar-overlay" onclick="toggleSidebar()" aria-hidden="true"></div>
   <aside id="mainSidebar" class="app-sidebar" aria-label="Menu chính">
     <div class="sidebar-brand">
@@ -832,7 +853,7 @@
       </div>
     </div>
   </header>
-  <main class="custom-scrollbar">
+  <main id="main-content" tabindex="-1" class="custom-scrollbar">
     <section class="workspace-header">
       <div class="workspace-header-copy">
         <h1>Quản lý &amp; Cập nhật Sheet Report</h1>
