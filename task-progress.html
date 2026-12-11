@@ -379,9 +379,12 @@
     .panel-head { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:19px 22px; border-bottom:1px solid var(--line); }
     .panel-head h2 { margin:0; font-size:16px; }
     .panel-head p { margin:5px 0 0; color:var(--muted); font-size:12px; }
-    .head-actions { display:flex; gap:8px; }
+    .head-actions { display:flex; flex-wrap:wrap; gap:8px; }
     .link-button { border:0; padding:7px 9px; border-radius:8px; background:transparent; color:var(--accent); font-size:12px; font-weight:750; cursor:pointer; white-space:nowrap; }
     .link-button:hover { background:var(--accent-light); }
+    .link-button:disabled { opacity:.5; cursor:not-allowed; }
+    .link-button.is-active { background:var(--accent); color:#fff; }
+    .link-button.is-active:hover { background:var(--accent-hover); }
     .suite-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:18px 22px 22px; }
     .suite-grid { max-height:260px; overflow:auto; }
     .suite-option { min-height:46px; display:flex; align-items:center; gap:10px; padding:9px 12px; border:1px solid var(--line); border-radius:11px; background:var(--surface); color:var(--text); font-size:13px; cursor:pointer; transition:.15s; }
@@ -996,7 +999,7 @@
         <section class="panel suite-panel" aria-labelledby="taskSelectionTitle">
           <div class="panel-head">
             <div><h2 id="taskSelectionTitle">Chọn loại task</h2><p>Chỉ giữ lại các task đã tích chọn trong report mới.</p></div>
-            <div class="head-actions"><button type="button" class="link-button" onclick="setAllReportTasks(true)">Chọn tất cả</button><button type="button" class="link-button" onclick="setAllReportTasks(false)">Bỏ chọn</button></div>
+            <div class="head-actions"><button type="button" id="mergeScopeButton" class="link-button" aria-pressed="false" onclick="toggleMergeGameplayScope()" disabled><i class="fa-solid fa-object-group" aria-hidden="true"></i> Gộp scope</button><button type="button" class="link-button" onclick="setAllReportTasks(true)">Chọn tất cả</button><button type="button" class="link-button" onclick="setAllReportTasks(false)">Bỏ chọn</button></div>
           </div>
           <div id="reportTaskOptions" class="suite-grid" aria-live="polite"><div class="config-empty">Đang tải danh sách task…</div></div>
         </section>
@@ -1373,7 +1376,7 @@
     }
 
     const STANDARD_QC_TAGS = [
-      'UI', 'Logic', 'Logic UI', 'Specific UI', 'Interruption', 'Sound', 'Audio',
+      'UI', 'Logic', 'Logic UI', 'Gameplay', 'Game Play', 'Specific UI', 'Interruption', 'Sound', 'Audio',
       'Promotion', 'Compatibility', 'Common', 'Common Behaviour', 'Common Behavior',
       'Others', 'Other', 'Improvement', 'Question', 'Q&A', 'Data',
       'Tutorial', 'Trial', 'Tutorial/Trial', 'Performance', 'Betfail', 'Wallet Failed',
@@ -1940,6 +1943,17 @@
       });
     }
 
+    function shouldRouteLogicTagsToGameplay(taskNames) {
+      let hasLogicOrLogicUI = false;
+      let hasGameplay = false;
+      for (const name of (taskNames || [])) {
+        const norm = normalizeTaskKey(name);
+        if (norm === 'logic' || norm === 'logicui') hasLogicOrLogicUI = true;
+        else if (norm === 'gameplay') hasGameplay = true;
+      }
+      return !hasLogicOrLogicUI && hasGameplay;
+    }
+
     function findAffectedTasksForTicket(ticketSummary, taskNames) {
       const rawTags = parseTagsFromSummary(ticketSummary);
       if (!rawTags.length) return [];
@@ -1968,6 +1982,11 @@
         }
       });
       const ticketEnv = extractEnvFlags(envRawParts.join(' '));
+
+      // Nếu sheet report không có Logic / Logic UI mà có Gameplay -> gom ticket tag [Logic], [Logic UI] về Gameplay.
+      if (shouldRouteLogicTagsToGameplay(taskNames) && (primaryNorm === 'logic' || primaryNorm === 'logicui')) {
+        return taskNames.filter(name => normalizeTaskKey(name) === 'gameplay');
+      }
 
       // Tag nhiều từ trùng chính xác một tên task -> chỉ lấy đúng task đó (không mở rộng sang task dài hơn chứa đủ các từ).
       if (splitTagWords(primaryRawTag).filter(w => !TASK_WORD_STOPWORDS.has(w)).length >= 2) {
@@ -2505,9 +2524,72 @@
       if (current.length) chunks.push(current);
       return chunks;
     }
+    let isGameplayScopeMerged = false;
+
+    function isLogicScopeTask(taskName) {
+      const norm = normalizeTaskKey(taskName);
+      return norm === 'logic' || norm === 'logicui';
+    }
+
+    function updateMergeScopeButton() {
+      const btn = document.getElementById('mergeScopeButton');
+      if (!btn) return;
+      const canMerge = reportTemplateTasks.some(isLogicScopeTask);
+      const active = isGameplayScopeMerged && canMerge;
+      btn.disabled = !canMerge;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+      btn.innerHTML = active
+        ? '<i class="fa-solid fa-object-group" aria-hidden="true"></i> Đã gộp: Gameplay'
+        : '<i class="fa-solid fa-object-group" aria-hidden="true"></i> Gộp scope';
+    }
+
+    function renderReportTaskOptions(checkedByNorm = null) {
+      const root = document.getElementById('reportTaskOptions');
+      const items = [];
+      let gameplayInserted = false;
+
+      reportTemplateTasks.forEach(task => {
+        const norm = normalizeTaskKey(task);
+        if (isGameplayScopeMerged && (isLogicScopeTask(task) || norm === 'gameplay')) {
+          if (gameplayInserted) return;
+          gameplayInserted = true;
+          const isChecked = checkedByNorm
+            ? Boolean(checkedByNorm.get('logic') || checkedByNorm.get('logicui') || checkedByNorm.get('gameplay'))
+            : true;
+          items.push({ name: 'Gameplay', checked: isChecked });
+          return;
+        }
+        const isChecked = checkedByNorm
+          ? (isLogicScopeTask(task) && checkedByNorm.has('gameplay')
+              ? Boolean(checkedByNorm.get('gameplay'))
+              : Boolean(checkedByNorm.get(norm) ?? true))
+          : true;
+        items.push({ name: task, checked: isChecked });
+      });
+
+      root.innerHTML = items.map(item =>
+        '<label class="suite-option"><input type="checkbox" name="reportTask" value="' + escapeHtml(item.name) + '"' + (item.checked ? ' checked' : '') + '><span>' + escapeHtml(item.name) + '</span></label>'
+      ).join('');
+      updateMergeScopeButton();
+    }
+
+    function toggleMergeGameplayScope() {
+      if (!reportTemplateTasks.some(isLogicScopeTask)) return;
+      const checkedByNorm = new Map(
+        Array.from(document.querySelectorAll('#reportTaskOptions input[name="reportTask"]'))
+          .map(input => [normalizeTaskKey(input.value), input.checked])
+      );
+      isGameplayScopeMerged = !isGameplayScopeMerged;
+      renderReportTaskOptions(checkedByNorm);
+    }
+
     function openSetupModal() {
       clearMessage();
       clearModalMessage();
+      isGameplayScopeMerged = false;
+      reportTemplateTasks = [];
+      updateMergeScopeButton();
       const folderInput = document.getElementById('folderUrl');
       folderInput.value = folderUrlDraft;
       folderInput.oninput = () => { folderUrlDraft = folderInput.value.trim(); };
@@ -2528,15 +2610,15 @@
     async function loadReportTemplateTasks() {
       const root = document.getElementById('reportTaskOptions');
       root.innerHTML = '<div class="config-empty"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải danh sách task…</div>';
+      updateMergeScopeButton();
       try {
         const result = await jsonp({ action: 'getReportTemplateTasks' });
         reportTemplateTasks = Array.isArray(result.tasks) ? result.tasks : [];
         if (!reportTemplateTasks.length) throw new Error('Template chưa có task nào trong cột A.');
-        root.innerHTML = reportTemplateTasks.map((task, index) =>
-          '<label class="suite-option"><input type="checkbox" name="reportTask" value="' + escapeHtml(task) + '" checked><span>' + escapeHtml(task) + '</span></label>'
-        ).join('');
+        renderReportTaskOptions();
       } catch (error) {
         reportTemplateTasks = [];
+        updateMergeScopeButton();
         root.innerHTML = '<div class="config-empty">Không tải được danh sách task: ' + escapeHtml(error?.message || 'Lỗi không xác định') + '</div>';
       }
     }
@@ -2550,7 +2632,7 @@
       if (!sheetName) throw new Error('Nhập tên cho sheet report mới.');
       if (!/^https:\/\//i.test(folderUrl)) throw new Error('Nhập link folder Test Case hợp lệ.');
       if (!selectedTasks.length) throw new Error('Chọn ít nhất một loại task.');
-      return { sheetName, folderUrl, selectedTasks };
+      return { sheetName, folderUrl, selectedTasks, mergeGameplay: isGameplayScopeMerged };
     }
     async function createReportSheet() {
       if (!loggedInUser) { showToast('Yêu cầu đăng nhập', 'Đăng nhập Google trước khi tạo sheet report.', true); return; }
@@ -2563,7 +2645,13 @@
       progress.textContent = 'Đang dựng report từ mẫu…';
       clearMessage();
       try {
-        const result = await jsonp({ action: 'createReportSheet', sheetName: setup.sheetName, folderUrl: setup.folderUrl, selectedTasks: JSON.stringify(setup.selectedTasks) });
+        const result = await jsonp({
+          action: 'createReportSheet',
+          sheetName: setup.sheetName,
+          folderUrl: setup.folderUrl,
+          selectedTasks: JSON.stringify(setup.selectedTasks),
+          mergeGameplay: setup.mergeGameplay ? '1' : '0'
+        });
         closeSetupModal();
         const note = result.resumed ? 'Sheet report đã tồn tại; đã cập nhật link folder.' : 'Đã tạo sheet mới.';
         const suiteCount = Number(result.suiteCount || setup.selectedTasks.length);
@@ -3250,18 +3338,18 @@
     }
 
     async function refreshExistingData() {
+      if (refreshJobRunning) return;
       if (!loadedReportConfig) { showToast('Chưa có report', 'Hãy tải sheet report trước khi cập nhật.', true); return; }
       if (!loggedInUser) { showToast('Yêu cầu đăng nhập', 'Đăng nhập Google trước khi đọc folder Test Case.', true); return; }
-      const tasks = Array.isArray(loadedReportConfig.suites) ? loadedReportConfig.suites : [];
-      if (!tasks.length) { showToast('Không có task', 'Sheet này chưa có task để cập nhật.', true); return; }
 
       const folderUrl = document.getElementById('configFolderUrl').value.trim();
       const sheetName = loadedReportConfig.sheetName;
       const button = document.getElementById('refreshDataButton');
       const original = button.innerHTML;
       const MAX_PARALLEL = 6;
-      const batches = buildRefreshBatches(tasks, MAX_PARALLEL);
-      const byRow = new Map(tasks.map(t => [Number(t.row), t]));
+      let tasks = Array.isArray(loadedReportConfig.suites) ? loadedReportConfig.suites : [];
+      let batches = [];
+      let byRow = new Map();
       let completed = 0;
       const aggregate = { updated: 0, skipped: [], errors: [] };
 
@@ -3330,6 +3418,23 @@
       }
 
       try {
+        // Đọc lại danh sách task thực tế trên sheet report để xác định Gameplay vs Logic / Logic UI trước khi cập nhật.
+        const freshConfig = await jsonp({ action: 'getReportSheetConfig', sheetName });
+        loadedReportConfig = { ...freshConfig, folderUrl: folderUrl || freshConfig.folderUrl };
+        snapshotSavedTaskStatuses(loadedReportConfig);
+        syncLoadedSuitesWithTaskMappings();
+        if (selectedRecentJiraProject) analyzeJiraTickets(false);
+
+        tasks = Array.isArray(loadedReportConfig.suites) ? loadedReportConfig.suites : [];
+        if (!tasks.length) {
+          finishRefreshProgress('Không có task', [{ state: 'skip', text: 'Sheet này chưa có task để cập nhật.' }], true);
+          showToast('Không có task', 'Sheet này chưa có task để cập nhật.', true);
+          return;
+        }
+        setRefreshProgress(0, tasks.length);
+        batches = buildRefreshBatches(tasks, MAX_PARALLEL);
+        byRow = new Map(tasks.map(t => [Number(t.row), t]));
+
         document.getElementById('refreshProgressSubtitle').textContent = 'Đang đọc folder Test Case và lưu vào sheet “' + sheetName + '”.';
         let next = 0;
         const worker = async () => {
