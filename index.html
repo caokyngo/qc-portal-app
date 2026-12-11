@@ -4349,7 +4349,44 @@
             }
         }
 
-        function parseProgressDataFromMatrix(rows, taskSummaries = []) {
+        const ADHOC_ENV_MODIFIER_TAGS = new Set([
+            'iframe', 'webapp', 'app', 'ios', 'android', 'pc', 'safari', 'chrome',
+            'iossafari', 'ioschrome', 'androidchrome', 'mobile', 'device', 'devices',
+            'internal', 'external', 'staging', 'preprod', 'preproduction'
+        ]);
+
+        function isJiraStatusClosed(status) {
+            const norm = String(status || '').trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
+            return /^(closed|won'?t fix|canceled|cancelled)$/.test(norm);
+        }
+
+        function hasUnclosedOthersTicket(rows, tagMode = 'primary') {
+            return (Array.isArray(rows) ? rows : []).some(row => {
+                const key = String(getColumnValue(row, ['Issue key', 'Issue Key', 'Key', 'Khóa sự cố']) || '').trim();
+                const summary = String(getColumnValue(row, ['Summary', 'Tóm tắt', 'Title']) || '');
+                if (!key || !hasTicketTitle(summary)) return false;
+
+                const status = String(getColumnValue(row, ['Status', 'Trạng thái']) || '').trim();
+                if (!status || isJiraStatusClosed(status)) return false;
+
+                const rawTags = parseTagsFromSummary(summary);
+                if (!rawTags.length) return false;
+
+                if (tagMode === 'all') {
+                    return rawTags.some(t => /^others?$/i.test(t.trim()));
+                }
+                let primaryTag = rawTags[0].trim();
+                const primaryNorm = primaryTag.toLowerCase().replace(/[^a-z0-9]/g, '');
+                if (ADHOC_ENV_MODIFIER_TAGS.has(primaryNorm)) {
+                    const nextCategory = rawTags.slice(1).find(t => !ADHOC_ENV_MODIFIER_TAGS.has(t.toLowerCase().replace(/[^a-z0-9]/g, '')));
+                    if (nextCategory) primaryTag = nextCategory.trim();
+                }
+                return /^others?$/i.test(primaryTag);
+            });
+        }
+
+        function parseProgressDataFromMatrix(rows, taskSummaries = [], options = {}) {
+            const forceAdhocFailed = Boolean(options && options.hasUnclosedOthers);
             let testcaseLinkFromSheet = "";
             if (rows && rows.length > 0) {
                 const a1Value = rows[0] && rows[0][0] !== undefined ? String(rows[0][0]).trim() : '';
@@ -4542,8 +4579,9 @@
 
             const doneRaw = [], inProgressRaw = [], remainingRaw = [];
             allParsedItems.forEach(item => {
-                const status = item.lowerG;
-                const parsedStatus = item.colG || '';
+                const isAdhocItem = /^adhoc$/i.test(item.name.trim());
+                const status = (forceAdhocFailed && isAdhocItem) ? 'failed' : item.lowerG;
+                const parsedStatus = (forceAdhocFailed && isAdhocItem) ? 'Failed' : (item.colG || '');
 
                 if (status === 'done' || status === 'passed' || status === 'complete' || status === 'completed') {
                     doneRaw.push({ name: item.name, val: parsedStatus || 'Done', status: parsedStatus });
@@ -4552,7 +4590,7 @@
                     status === 'testing' || status === 'in test' || status === 'in testing'
                 ) {
                     const displayValue = status === 'failed'
-                        ? 'failed'
+                        ? (isAdhocItem ? 'Failed' : 'failed')
                         : 'remain ' + (item.colE || '0%');
 
                     inProgressRaw.push({
@@ -4599,15 +4637,22 @@
                 return lines;
             };
 
+            const hasAdhocInSheet = allParsedItems.some(item => /^adhoc$/i.test(item.name.trim()));
+            const needAppendAdhoc = forceAdhocFailed && !hasAdhocInSheet;
+
             const lines = [];
             if (doneRaw.length > 0) { lines.push('- DONE: ' + doneOverall); lines.push(...consolidate(doneRaw, true)); }
-            if (inProgressRaw.length > 0) {
+            if (inProgressRaw.length > 0 || needAppendAdhoc) {
                 lines.push('- IN PROGRESS: ' + inProgressOverall);
                 const inProgressWithBreakdowns = inProgressRaw.map(item => {
+                    if (forceAdhocFailed && /^adhoc$/i.test(item.name.trim())) return { ...item, val: 'Failed' };
                     const breakdown = getTaskProgressBreakdown(item.name);
                     return breakdown ? { ...item, val: breakdown } : item;
                 });
                 lines.push(...consolidate(inProgressWithBreakdowns, false));
+                if (needAppendAdhoc) {
+                    lines.push('  + Adhoc: Failed');
+                }
             }
             if (remainingRaw.length > 0) { lines.push('- REMAINS: ' + remainingOverall); lines.push(...consolidate(remainingRaw, true)); }
             if (lines.length === 0) {
@@ -4667,7 +4712,7 @@
             });
         }
 
-        function fetchGSheetProgressReport(gasUrl, sheetName) {
+        function fetchGSheetProgressReport(gasUrl, sheetName, options = {}) {
             return new Promise((resolve) => {
                 if (!gasUrl.includes("script.google.com")) return resolve(null);
 
@@ -4698,7 +4743,7 @@
                     } else {
                         const taskNames = extractInProgressTaskNames(data.values);
                         const taskSummaries = await fetchTaskProgressSummaries(gasUrl, sheetName, taskNames);
-                        resolve(parseProgressDataFromMatrix(data.values, taskSummaries));
+                        resolve(parseProgressDataFromMatrix(data.values, taskSummaries, options));
                     }
                 };
 
@@ -5243,11 +5288,12 @@
                 let ticketWord = totalSelectedTickets > 1 ? "Tickets" : "Ticket";
                 let buildStatusStr = '- Build status: ' + totalSelectedTickets + ' ' + ticketWord + statsString + ' / Total: ' + totalFileTickets + ' Tickets';
 
+                const hasUnclosedOthers = hasUnclosedOthersTicket(rawJiraData, tagMode);
                 let progressReportObj = null;
                 let isSheetError = false;
 
                 if (gasUrl && sheetName) {
-                    progressReportObj = await fetchGSheetProgressReport(gasUrl, sheetName);
+                    progressReportObj = await fetchGSheetProgressReport(gasUrl, sheetName, { hasUnclosedOthers });
                     if (!progressReportObj) {
                         isSheetError = true;
                     }
@@ -5297,6 +5343,11 @@
                     reportLines.push(progressReportObj.text);
                 } else if (sheetName) {
                     reportLines.push('- Tiến độ: [Lỗi API] Không lấy được dữ liệu từ Sheet (Hoặc do sai ID/URL)');
+                    if (hasUnclosedOthers) {
+                        reportLines.push('- IN PROGRESS:\n  + Adhoc: Failed');
+                    }
+                } else if (hasUnclosedOthers) {
+                    reportLines.push('- IN PROGRESS:\n  + Adhoc: Failed');
                 }
                 reportLines.push('---------------------------------------------');
 
