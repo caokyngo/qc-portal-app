@@ -61,8 +61,87 @@
 
     <script>
         let loggedInUser = null;
+        const ALLOWED_PORTAL_DOMAINS = ['tekgon.com', 'enotion.io'];
+        let reportGasRoutingMode = 'domain';
+        let jiraGasRoutingMode = 'domain';
+
         function isAllowedPortalEmail(email) {
-            return /^[^@\s]+@enotion\.io$/i.test(String(email || '').trim());
+            return /^[^@\s]+@(tekgon\.com|enotion\.io)$/i.test(String(email || '').trim());
+        }
+
+        function getPortalEmailDomain(email) {
+            const clean = String(email || (typeof loggedInUser !== 'undefined' && loggedInUser && loggedInUser.email) || '').trim().toLowerCase();
+            const match = clean.match(/@(tekgon\.com|enotion\.io)$/i);
+            return match ? match[1].toLowerCase() : 'tekgon.com';
+        }
+
+        function normalizePortalIdentity(email) {
+            const clean = String(email || '').trim().toLowerCase();
+            const match = clean.match(/^([^@\s]+)@(tekgon\.com|enotion\.io)$/i);
+            return match ? match[1] : clean;
+        }
+
+        function isSamePortalUserEmail(emailA, emailB) {
+            const a = String(emailA || '').trim().toLowerCase();
+            const b = String(emailB || '').trim().toLowerCase();
+            if (!a || !b) return false;
+            if (a === b) return true;
+            return isAllowedPortalEmail(a) && isAllowedPortalEmail(b) && normalizePortalIdentity(a) === normalizePortalIdentity(b);
+        }
+
+        function getAlternatePortalEmail(email) {
+            const clean = String(email || '').trim().toLowerCase();
+            const match = clean.match(/^([^@\s]+)@(tekgon\.com|enotion\.io)$/i);
+            if (!match) return '';
+            const otherDomain = match[2] === 'tekgon.com' ? 'enotion.io' : 'tekgon.com';
+            return match[1] + '@' + otherDomain;
+        }
+
+        function migrateLegacyPortalStorage(email) {
+            const current = String(email || '').trim().toLowerCase();
+            const alt = getAlternatePortalEmail(current);
+            if (!current || !alt) return;
+            ['jira_recent_projects_v1:', 'jira_selected_site:', 'jira_custom_sheet_map_v1:'].forEach(function(prefix) {
+                try {
+                    const curVal = localStorage.getItem(prefix + current);
+                    const altVal = localStorage.getItem(prefix + alt);
+                    if ((!curVal || curVal === '[]' || curVal === '{}') && altVal) {
+                        localStorage.setItem(prefix + current, altVal);
+                    }
+                } catch (e) {}
+            });
+        }
+
+        function resolvePortalGasUrl(rawUrl, modeOverride) {
+            const str = String(rawUrl || '');
+            if (!str.includes('script.google.com')) return str;
+            const isJiraProxy = str.includes('AKfycbwsjm9uO59mD');
+            const activeMode = modeOverride || (isJiraProxy ? jiraGasRoutingMode : reportGasRoutingMode);
+            if (activeMode === 'universal') {
+                return str.replace(/\/a\/macros\/[^/]+\/s\//, '/macros/s/');
+            }
+            const domain = getPortalEmailDomain();
+            return str.replace(/\/a\/macros\/[^/]+\/s\//, '/a/macros/' + domain + '/s/');
+        }
+
+        function syncUserDropdownMeta(user) {
+            const nameEl = document.getElementById('userNameDisplay');
+            const ddNameEl = document.getElementById('userDropdownName');
+            const emailEl = document.getElementById('userEmailDisplay');
+            const badgeEl = document.getElementById('userDomainBadge');
+            if (nameEl && !nameEl.classList.contains('user-name')) nameEl.textContent = (user && user.name) || 'QC Member';
+            if (ddNameEl) ddNameEl.textContent = (user && user.name) || 'QC Member';
+            if (emailEl) emailEl.textContent = (user && user.email) || '';
+            if (badgeEl) {
+                if (user && user.email) {
+                    const dom = getPortalEmailDomain(user.email);
+                    badgeEl.textContent = '@' + dom;
+                    badgeEl.className = 'qc-domain-pill ' + (dom === 'tekgon.com' ? 'is-tekgon' : 'is-legacy');
+                    badgeEl.hidden = false;
+                } else {
+                    badgeEl.hidden = true;
+                }
+            }
         }
         function decodeJwtResponse(token) {
             let base64Url = token.split('.')[1];
@@ -80,7 +159,7 @@
                 localStorage.removeItem('jira_google_user');
                 if (typeof updateAuthUI === 'function') updateAuthUI();
                 if (typeof showToast === 'function') {
-                    showToast('Chỉ hỗ trợ @enotion.io', `Tài khoản ${email || 'vừa chọn'} không thuộc tên miền @enotion.io. Vui lòng đăng nhập bằng email công ty.`, true);
+                    showToast('Chỉ hỗ trợ @tekgon.com & @enotion.io', `Tài khoản ${email || 'vừa chọn'} không thuộc miền @tekgon.com hoặc @enotion.io. Vui lòng đăng nhập bằng email công ty.`, true);
                 }
                 return;
             }
@@ -181,7 +260,7 @@
         html.dark-mode #themeToggleBtn { background-color: var(--surface-muted); color: #fbbf24; border-color: var(--border-strong); }
         html.dark-mode table thead { background-color: #192338 !important; }
         /* Animate UI press feedback tokens: scale.press (0.97), quick ease-out. */
-        :where(button[aria-label]) { min-inline-size: 44px; min-block-size: 44px; }
+        /* Removed destructive 44px override on small icon/chip buttons to prevent UI overlap */
         button:not(:disabled), a[href] { transition-property: scale, color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter; }
         :where(button:not(:disabled), a[href]) { transition-duration: 120ms; transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
         :where(button:not(:disabled), a[href]):active { scale: 0.97; }
@@ -195,6 +274,148 @@
             *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
             :where(button:not(:disabled), a[href]):active { scale: 1; }
             .qc-skip-link { transition: none !important; }
+        }
+    
+        /* === QC PORTAL PRO MAX v2: RESPONSIVE & ANTI-OVERLAP DESIGN SYSTEM === */
+        html, body {
+            height: 100vh;
+            height: 100dvh;
+            max-width: 100vw;
+            overflow-x: hidden;
+        }
+        #mainSidebar, .app-sidebar {
+            height: 100vh !important;
+            height: 100dvh !important;
+            z-index: 55 !important;
+            transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+        }
+        #sidebarOverlay, .sidebar-overlay {
+            z-index: 50 !important;
+        }
+        @media (min-width: 768px) {
+            body.qc-sidebar-collapsed #mainSidebar,
+            body.qc-sidebar-collapsed .app-sidebar {
+                width: 0 !important;
+                min-width: 0 !important;
+                border-right-width: 0 !important;
+                overflow: hidden !important;
+            }
+        }
+        header.app-header, header.topbar, body > div > header {
+            position: relative;
+            z-index: 45 !important;
+            height: auto !important;
+            min-height: 64px !important;
+            max-height: none !important;
+            flex: 0 0 auto !important;
+            padding-top: 8px !important;
+            padding-bottom: 8px !important;
+            flex-wrap: wrap;
+            row-gap: 8px;
+        }
+        main#main-content {
+            position: relative;
+            z-index: 0;
+            min-width: 0;
+        }
+        #toast-container {
+            z-index: 140 !important;
+        }
+        .qc-desktop-sidebar-btn {
+            display: none;
+            width: 36px;
+            height: 36px;
+            flex-shrink: 0;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            border: 1px solid var(--border-default, #e2e8f0);
+            background: var(--surface-subtle, #f8fafc);
+            color: var(--text-secondary, #475569);
+            cursor: pointer;
+            transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+        }
+        .qc-desktop-sidebar-btn:hover {
+            background: var(--surface-muted, #f1f5f9);
+            color: var(--accent-primary, #4f46e5);
+            border-color: rgba(99, 102, 241, 0.35);
+        }
+        .qc-desktop-sidebar-btn:focus-visible {
+            outline: 2px solid var(--accent-primary, #4f46e5);
+            outline-offset: 2px;
+        }
+        html.dark-mode .qc-desktop-sidebar-btn {
+            background: var(--surface-muted, #1e293b);
+            border-color: var(--border-strong, #334155);
+            color: var(--text-secondary, #cbd5e1);
+        }
+        html.dark-mode .qc-desktop-sidebar-btn:hover {
+            background: #26334d;
+            color: #a5b4fc;
+        }
+        @media (min-width: 768px) {
+            .qc-desktop-sidebar-btn { display: inline-flex; }
+        }
+        .qc-domain-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 5px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            background: var(--accent-soft, #eef2ff);
+            color: var(--accent-primary, #4f46e5);
+            border: 1px solid rgba(99, 102, 241, 0.25);
+        }
+        .qc-domain-pill.is-legacy {
+            background: rgba(16, 185, 129, 0.12);
+            color: #047857;
+            border-color: rgba(16, 185, 129, 0.28);
+        }
+        html.dark-mode .qc-domain-pill {
+            color: #c7d2fe;
+            border-color: rgba(129, 140, 248, 0.35);
+        }
+        html.dark-mode .qc-domain-pill.is-legacy {
+            background: rgba(16, 185, 129, 0.16);
+            color: #6ee7b7;
+            border-color: rgba(16, 185, 129, 0.32);
+        }
+        /* Header & Scaling Anti-Overlap Guards */
+        .app-header-actions {
+            max-width: none !important;
+            height: auto !important;
+            min-height: 38px;
+            flex-wrap: wrap;
+        }
+        #fileInfo {
+            height: auto !important;
+            min-height: 36px;
+            max-width: min(46vw, 360px);
+        }
+        @media (max-width: 640px) {
+            #fileInfo { max-width: min(46vw, 188px); padding: 4px 8px !important; }
+            .app-header-project-name { max-width: 76px !important; }
+        }
+        @media (max-width: 390px) {
+            .app-header-project-copy > span { display: none; }
+        }
+        /* Dark-mode polish for dynamically injected warning dialogs */
+        html.dark-mode #malformedTagPopup > div {
+            background-color: var(--surface-card) !important;
+            border-color: var(--border-default) !important;
+        }
+        html.dark-mode #malformedTagPopup .bg-amber-50 {
+            background-color: rgba(245, 158, 11, 0.14) !important;
+            border-color: rgba(245, 158, 11, 0.3) !important;
+        }
+        html.dark-mode #tpMalformedTagPopup > div > div:first-child {
+            background: rgba(245, 158, 11, 0.15) !important;
+            border-bottom-color: rgba(245, 158, 11, 0.32) !important;
+            color: var(--text-primary) !important;
         }
     </style>
 </head>
@@ -250,6 +471,7 @@
                 <button type="button" onclick="toggleSidebar()" aria-label="Mở menu điều hướng" aria-controls="mainSidebar" aria-expanded="false" class="md:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-slate-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition">
                     <i class="fa-solid fa-bars text-base" aria-hidden="true"></i>
                 </button>
+                <button type="button" id="desktopSidebarToggle" onclick="toggleDesktopSidebar()" aria-label="Thu gọn hoặc mở thanh điều hướng" aria-pressed="false" title="Thu gọn thanh điều hướng" class="qc-desktop-sidebar-btn"><i class="fa-solid fa-table-columns text-xs" aria-hidden="true"></i></button>
                 <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">Mượn / Trả Thiết Bị</h1>
                 <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold badge-success" title="Dữ liệu đồng bộ thời gian thực qua Firebase">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true"></span>
@@ -263,7 +485,7 @@
                 </button>
 
                 <div id="authSection" class="relative flex items-center min-h-[36px]">
-                    <div id="g_id_onload" data-client_id="149310433677-uvpoilv41na98qdjlj58cpmfl8u9946e.apps.googleusercontent.com" data-hd="enotion.io" data-callback="handleCredentialResponse" data-auto_prompt="false"></div>
+                    <div id="g_id_onload" data-client_id="149310433677-uvpoilv41na98qdjlj58cpmfl8u9946e.apps.googleusercontent.com" data-callback="handleCredentialResponse" data-auto_prompt="false"></div>
                     <div id="loginOption" class="relative cursor-pointer flex items-center gap-2 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-200 transition overflow-hidden h-9">
                         <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="w-5 h-5 rounded-full border border-slate-300 bg-white object-cover" alt="Guest">
                         <span class="text-slate-700 font-semibold text-xs hidden sm:block">Đăng nhập</span>
@@ -278,6 +500,7 @@
                         <div class="px-4 py-2.5 border-b border-slate-100">
                             <p id="userNameDisplay" class="text-xs font-bold text-slate-800 truncate"></p>
                             <p id="userEmailDisplay" class="text-[11px] text-slate-500 truncate"></p>
+                            <span id="userDomainBadge" class="qc-domain-pill" hidden></span>
                         </div>
                         <button type="button" role="menuitem" onclick="handleLogout()" class="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-rose-600 hover:bg-rose-50 text-xs font-semibold cursor-pointer transition">
                             <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Đăng xuất
@@ -336,11 +559,11 @@
                             </div>
                         </div>
                         <span id="borrowAuthHint" class="hidden semantic-badge badge-warning">
-                            <i class="fa-solid fa-lock" aria-hidden="true"></i> Đăng nhập @enotion.io để mượn máy
+                            <i class="fa-solid fa-lock" aria-hidden="true"></i> Đăng nhập email công ty để mượn máy
                         </span>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-end">
                         <div>
                             <div class="h-5 mb-1.5 flex items-center"><label for="borrowerNameInput" class="text-xs font-semibold text-slate-700">Tên Người Mượn <span class="text-rose-500">*</span></label></div>
                             <input type="text" id="borrowerNameInput" placeholder="VD: Tuan - Dev..." class="w-full h-10 bg-slate-50/50 border border-slate-200 text-slate-800 font-semibold text-xs sm:text-sm rounded-lg px-3 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition">
@@ -369,7 +592,7 @@
                         </div>
 
                         <div>
-                            <div class="h-5 mb-1.5 hidden lg:block"></div>
+                            
                             <button type="button" id="btnSubmitBorrow" disabled onclick="submitBorrowDevice()" class="w-full h-10 inline-flex items-center justify-center gap-2 px-5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm cursor-pointer transition disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
                                 <i class="fa-solid fa-plus" aria-hidden="true"></i> <span id="btnSubmitBorrowText">Đăng nhập để mượn</span>
                             </button>
@@ -546,12 +769,15 @@
 
         function escapeSingleQuotes(str) { return str ? String(str).replace(/'/g, "\\'") : ''; }
         const RETURN_ALL_USER_IDS = new Set(['927', '124', '217']);
-        function getUserIdFromDisplayName(name) {
-            const match = String(name || '').match(/^\s*(\d+)\s*-/);
-            return match ? match[1] : '';
+        function getUserIdFromDisplayName(name, email) {
+            const match = String(name || '').match(/^\s*0*(\d+)\s*-/);
+            if (match) return match[1];
+            const localPart = String(email || '').split('@')[0] || '';
+            const emailMatch = localPart.match(/(?:^|[._-])0*(\d{2,4})$/);
+            return emailMatch ? emailMatch[1] : '';
         }
         function canReturnAllDevices(user) {
-            return !!user && RETURN_ALL_USER_IDS.has(getUserIdFromDisplayName(user.name));
+            return !!user && RETURN_ALL_USER_IDS.has(getUserIdFromDisplayName(user.name, user.email));
         }
 
         function isLogOverdue(log) {
@@ -589,6 +815,7 @@
                 document.getElementById('userProfileBtn').classList.remove('hidden');
                 document.getElementById('userNameDisplay').innerText = loggedInUser.name || '';
                 document.getElementById('userEmailDisplay').innerText = loggedInUser.email || '';
+                syncUserDropdownMeta(loggedInUser);
                 document.getElementById('userAvatar').src = loggedInUser.picture || 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
                 document.getElementById('userProfileBtn').title = loggedInUser.name || loggedInUser.email;
                 if (document.getElementById('borrowerNameInput')) document.getElementById('borrowerNameInput').value = loggedInUser.name;
@@ -782,7 +1009,7 @@
                 const isReturned = String(r.trangThai || '').toLowerCase().includes('đã trả');
                 const overdue = !isReturned && isLogOverdue(r);
                 const currentUserName = loggedInUser ? loggedInUser.name : '';
-                const isOwner = (currentUserName === r.nguoiMuon) || (currentUserName === r.nguoiThaoTac);
+                const isOwner = Boolean(currentUserName && (currentUserName === r.nguoiMuon || currentUserName === r.nguoiThaoTac)) || Boolean(loggedInUser && r.emailNguoiThaoTac && isSamePortalUserEmail(loggedInUser.email, r.emailNguoiThaoTac));
                 const canReturnThisLog = isOwner || canReturnAllDevices(loggedInUser);
 
                 let statusBadge = overdue
@@ -794,8 +1021,8 @@
                     statusBadge = '<span class="semantic-badge badge-success"><i class="fa-solid fa-check" aria-hidden="true"></i>Đã trả</span>';
                     actionButton = '<span class="text-slate-400 text-[11px] font-medium"><i class="fa-solid fa-check mr-1" aria-hidden="true"></i>Hoàn tất</span>';
                 } else if (canReturnThisLog) {
-                    const safeId = escapeSingleQuotes(r.id); const safeDevice = escapeSingleQuotes(r.thietBi); const safeBorrower = escapeSingleQuotes(r.nguoiMuon); const safeOperator = escapeSingleQuotes(r.nguoiThaoTac);
-                    actionButton = `<button type="button" onclick="openReturnConfirmModal('${safeId}', '${safeDevice}', '${safeBorrower}', '${safeOperator}')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold rounded-lg shadow-sm cursor-pointer transition inline-flex items-center gap-1.5"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Trả máy</button>`;
+                    const safeId = escapeSingleQuotes(r.id); const safeDevice = escapeSingleQuotes(r.thietBi); const safeBorrower = escapeSingleQuotes(r.nguoiMuon); const safeOperator = escapeSingleQuotes(r.nguoiThaoTac); const safeOpEmail = escapeSingleQuotes(r.emailNguoiThaoTac || '');
+                    actionButton = `<button type="button" onclick="openReturnConfirmModal('${safeId}', '${safeDevice}', '${safeBorrower}', '${safeOperator}', '${safeOpEmail}')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold rounded-lg shadow-sm cursor-pointer transition inline-flex items-center gap-1.5"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Trả máy</button>`;
                 } else {
                     actionButton = '<button type="button" disabled class="px-3 py-1.5 bg-slate-100 text-slate-400 text-[11px] font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-not-allowed" title="Chỉ tài khoản mượn mới được phép trả thiết bị"><i class="fa-solid fa-lock" aria-hidden="true"></i> Trả máy</button>';
                 }
@@ -821,7 +1048,7 @@
         function changeDevicePage(direction) { currentDevicePage += direction; renderPaginatedDeviceLogs(); }
 
         function submitBorrowDevice() {
-            if (!loggedInUser) { showToast('Yêu cầu đăng nhập', 'Vui lòng đăng nhập tài khoản @enotion.io để mượn thiết bị.', true); return; }
+            if (!loggedInUser) { showToast('Yêu cầu đăng nhập', 'Vui lòng đăng nhập email công ty (@tekgon.com / @enotion.io) để mượn thiết bị.', true); return; }
             const operatorName = loggedInUser.name;
             let borrowerName = document.getElementById('borrowerNameInput').value.trim();
             if (!borrowerName) borrowerName = operatorName;
@@ -838,7 +1065,7 @@
             const exactTimeStr = pad(now.getDate()) + "/" + pad(now.getMonth()+1) + "/" + now.getFullYear() + " " + pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
             const timeStr = pad(now.getHours()) + ":" + pad(now.getMinutes()) + " " + pad(now.getDate()) + "/" + pad(now.getMonth()+1) + "/" + now.getFullYear();
 
-            const newRecord = { nguoiMuon: borrowerName, nguoiThaoTac: operatorName, thietBi: device, thoiGian: timeStr, trangThai: "Đang Mượn", gioTra: "", createdAt: firebase.firestore.FieldValue.serverTimestamp() };
+            const newRecord = { nguoiMuon: borrowerName, nguoiThaoTac: operatorName, emailNguoiThaoTac: String(loggedInUser.email || "").trim().toLowerCase(), thietBi: device, thoiGian: timeStr, trangThai: "Đang Mượn", gioTra: "", createdAt: firebase.firestore.FieldValue.serverTimestamp() };
 
             if (db) {
                 db.collection("device_logs").add(newRecord).then(() => {
@@ -856,10 +1083,11 @@
         }
 
         let pendingReturnPayload = null;
-        function openReturnConfirmModal(docId, deviceName, borrowerName, originalOperatorName) {
+        function openReturnConfirmModal(docId, deviceName, borrowerName, originalOperatorName, originalOperatorEmail = '') {
             if (!loggedInUser) { showToast("Yêu cầu đăng nhập", "Vui lòng đăng nhập để trả thiết bị!", true); return; }
             const operatorName = loggedInUser.name || "";
-            const canReturnThisLog = operatorName === borrowerName || operatorName === originalOperatorName || canReturnAllDevices(loggedInUser);
+            const isEmailOwner = Boolean(originalOperatorEmail && isSamePortalUserEmail(loggedInUser.email, originalOperatorEmail));
+            const canReturnThisLog = operatorName === borrowerName || operatorName === originalOperatorName || isEmailOwner || canReturnAllDevices(loggedInUser);
             if (!canReturnThisLog) { showToast("Không có quyền", "Bạn chỉ có thể trả lượt mượn của mình.", true); return; }
 
             pendingReturnPayload = { docId, deviceName, borrowerName, originalOperatorName };
@@ -946,6 +1174,30 @@
             });
         });
         window.addEventListener('storage', (e) => { if (e.key === 'jira_google_user') updateAuthUI(); });
+    </script>
+    <script>
+        function toggleDesktopSidebar() {
+            const collapsed = document.body.classList.toggle('qc-sidebar-collapsed');
+            try { localStorage.setItem('qc_sidebar_collapsed', collapsed ? '1' : '0'); } catch (e) {}
+            const btn = document.getElementById('desktopSidebarToggle');
+            if (btn) {
+                btn.setAttribute('aria-pressed', String(collapsed));
+                btn.title = collapsed ? 'Mở thanh điều hướng' : 'Thu gọn thanh điều hướng';
+            }
+            if (typeof tagPriorityChartInstance !== 'undefined' && tagPriorityChartInstance) {
+                setTimeout(function() { try { tagPriorityChartInstance.resize(); } catch (e) {} }, 240);
+            }
+            if (typeof priorityDoughnutChartInstance !== 'undefined' && priorityDoughnutChartInstance) {
+                setTimeout(function() { try { priorityDoughnutChartInstance.resize(); } catch (e) {} }, 240);
+            }
+        }
+        (function initDesktopSidebarState() {
+            try {
+                if (localStorage.getItem('qc_sidebar_collapsed') === '1') {
+                    document.body.classList.add('qc-sidebar-collapsed');
+                }
+            } catch (e) {}
+        })();
     </script>
 </body>
 </html>
