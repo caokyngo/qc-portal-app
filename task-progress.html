@@ -33,9 +33,88 @@
   </script>
   <script>
     let loggedInUser = null;
-    function isAllowedPortalEmail(email) {
-      return /^[^@\s]+@enotion\.io$/i.test(String(email || '').trim());
-    }
+    const ALLOWED_PORTAL_DOMAINS = ['tekgon.com', 'enotion.io'];
+        let reportGasRoutingMode = 'domain';
+        let jiraGasRoutingMode = 'domain';
+
+        function isAllowedPortalEmail(email) {
+            return /^[^@\s]+@(tekgon\.com|enotion\.io)$/i.test(String(email || '').trim());
+        }
+
+        function getPortalEmailDomain(email) {
+            const clean = String(email || (typeof loggedInUser !== 'undefined' && loggedInUser && loggedInUser.email) || '').trim().toLowerCase();
+            const match = clean.match(/@(tekgon\.com|enotion\.io)$/i);
+            return match ? match[1].toLowerCase() : 'tekgon.com';
+        }
+
+        function normalizePortalIdentity(email) {
+            const clean = String(email || '').trim().toLowerCase();
+            const match = clean.match(/^([^@\s]+)@(tekgon\.com|enotion\.io)$/i);
+            return match ? match[1] : clean;
+        }
+
+        function isSamePortalUserEmail(emailA, emailB) {
+            const a = String(emailA || '').trim().toLowerCase();
+            const b = String(emailB || '').trim().toLowerCase();
+            if (!a || !b) return false;
+            if (a === b) return true;
+            return isAllowedPortalEmail(a) && isAllowedPortalEmail(b) && normalizePortalIdentity(a) === normalizePortalIdentity(b);
+        }
+
+        function getAlternatePortalEmail(email) {
+            const clean = String(email || '').trim().toLowerCase();
+            const match = clean.match(/^([^@\s]+)@(tekgon\.com|enotion\.io)$/i);
+            if (!match) return '';
+            const otherDomain = match[2] === 'tekgon.com' ? 'enotion.io' : 'tekgon.com';
+            return match[1] + '@' + otherDomain;
+        }
+
+        function migrateLegacyPortalStorage(email) {
+            const current = String(email || '').trim().toLowerCase();
+            const alt = getAlternatePortalEmail(current);
+            if (!current || !alt) return;
+            ['jira_recent_projects_v1:', 'jira_selected_site:', 'jira_custom_sheet_map_v1:'].forEach(function(prefix) {
+                try {
+                    const curVal = localStorage.getItem(prefix + current);
+                    const altVal = localStorage.getItem(prefix + alt);
+                    if ((!curVal || curVal === '[]' || curVal === '{}') && altVal) {
+                        localStorage.setItem(prefix + current, altVal);
+                    }
+                } catch (e) {}
+            });
+        }
+
+        function resolvePortalGasUrl(rawUrl, modeOverride) {
+            const str = String(rawUrl || '');
+            if (!str.includes('script.google.com')) return str;
+            const isJiraProxy = str.includes('AKfycbwsjm9uO59mD');
+            const activeMode = modeOverride || (isJiraProxy ? jiraGasRoutingMode : reportGasRoutingMode);
+            if (activeMode === 'universal') {
+                return str.replace(/\/a\/macros\/[^/]+\/s\//, '/macros/s/');
+            }
+            const domain = getPortalEmailDomain();
+            return str.replace(/\/a\/macros\/[^/]+\/s\//, '/a/macros/' + domain + '/s/');
+        }
+
+        function syncUserDropdownMeta(user) {
+            const nameEl = document.getElementById('userNameDisplay');
+            const ddNameEl = document.getElementById('userDropdownName');
+            const emailEl = document.getElementById('userEmailDisplay');
+            const badgeEl = document.getElementById('userDomainBadge');
+            if (nameEl && !nameEl.classList.contains('user-name')) nameEl.textContent = (user && user.name) || 'QC Member';
+            if (ddNameEl) ddNameEl.textContent = (user && user.name) || 'QC Member';
+            if (emailEl) emailEl.textContent = (user && user.email) || '';
+            if (badgeEl) {
+                if (user && user.email) {
+                    const dom = getPortalEmailDomain(user.email);
+                    badgeEl.textContent = '@' + dom;
+                    badgeEl.className = 'qc-domain-pill ' + (dom === 'tekgon.com' ? 'is-tekgon' : 'is-legacy');
+                    badgeEl.hidden = false;
+                } else {
+                    badgeEl.hidden = true;
+                }
+            }
+        }
     function decodeJwtResponse(token) {
       const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
       return JSON.parse(decodeURIComponent(atob(payload).split('').map(char => '%' + ('00' + char.charCodeAt(0).toString(16)).slice(-2)).join('')));
@@ -49,7 +128,7 @@
         localStorage.removeItem('jira_google_user');
         if (typeof updateAuthUI === 'function') updateAuthUI();
         if (typeof showToast === 'function') {
-          showToast('Chỉ hỗ trợ @enotion.io', 'Vui lòng đăng nhập bằng tài khoản công ty @enotion.io.', true);
+          showToast('Chỉ hỗ trợ @tekgon.com & @enotion.io', 'Vui lòng đăng nhập bằng email công ty (@tekgon.com hoặc @enotion.io).', true);
         }
         return;
       }
@@ -777,7 +856,7 @@
       padding: 14px 20px; border-top: 1px solid var(--line); background: var(--soft);
     }
     /* Animate UI press feedback tokens: scale.press (0.97), quick ease-out. */
-    :where(button[aria-label]) { min-inline-size:44px; min-block-size:44px; }
+    /* Removed destructive 44px override on small icon/chip buttons to prevent UI overlap */
     button:not(:disabled), a[href] { transition-property:scale,color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter; }
     :where(button:not(:disabled), a[href]) { transition-duration:120ms; transition-timing-function:cubic-bezier(0.23,1,0.32,1); }
     :where(button:not(:disabled), a[href]):active { scale:0.97; }
@@ -796,6 +875,157 @@
       :where(button:not(:disabled), a[href]):active { scale:1; }
       .qc-skip-link { transition:none !important; }
     }
+  
+        /* === QC PORTAL PRO MAX v2: RESPONSIVE & ANTI-OVERLAP DESIGN SYSTEM === */
+        html, body {
+            height: 100vh;
+            height: 100dvh;
+            max-width: 100vw;
+            overflow-x: hidden;
+        }
+        #mainSidebar, .app-sidebar {
+            height: 100vh !important;
+            height: 100dvh !important;
+            z-index: 55 !important;
+            transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+        }
+        #sidebarOverlay, .sidebar-overlay {
+            z-index: 50 !important;
+        }
+        @media (min-width: 768px) {
+            body.qc-sidebar-collapsed #mainSidebar,
+            body.qc-sidebar-collapsed .app-sidebar {
+                width: 0 !important;
+                min-width: 0 !important;
+                border-right-width: 0 !important;
+                overflow: hidden !important;
+            }
+        }
+        header.app-header, header.topbar, body > div > header {
+            position: relative;
+            z-index: 45 !important;
+            height: auto !important;
+            min-height: 64px !important;
+            max-height: none !important;
+            flex: 0 0 auto !important;
+            padding-top: 8px !important;
+            padding-bottom: 8px !important;
+            flex-wrap: wrap;
+            row-gap: 8px;
+        }
+        main#main-content {
+            position: relative;
+            z-index: 0;
+            min-width: 0;
+        }
+        #toast-container {
+            z-index: 140 !important;
+        }
+        .qc-desktop-sidebar-btn {
+            display: none;
+            width: 36px;
+            height: 36px;
+            flex-shrink: 0;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            border: 1px solid var(--border-default, #e2e8f0);
+            background: var(--surface-subtle, #f8fafc);
+            color: var(--text-secondary, #475569);
+            cursor: pointer;
+            transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+        }
+        .qc-desktop-sidebar-btn:hover {
+            background: var(--surface-muted, #f1f5f9);
+            color: var(--accent-primary, #4f46e5);
+            border-color: rgba(99, 102, 241, 0.35);
+        }
+        .qc-desktop-sidebar-btn:focus-visible {
+            outline: 2px solid var(--accent-primary, #4f46e5);
+            outline-offset: 2px;
+        }
+        html.dark-mode .qc-desktop-sidebar-btn {
+            background: var(--surface-muted, #1e293b);
+            border-color: var(--border-strong, #334155);
+            color: var(--text-secondary, #cbd5e1);
+        }
+        html.dark-mode .qc-desktop-sidebar-btn:hover {
+            background: #26334d;
+            color: #a5b4fc;
+        }
+        @media (min-width: 768px) {
+            .qc-desktop-sidebar-btn { display: inline-flex; }
+        }
+        .qc-domain-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 5px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            background: var(--accent-soft, #eef2ff);
+            color: var(--accent-primary, #4f46e5);
+            border: 1px solid rgba(99, 102, 241, 0.25);
+        }
+        .qc-domain-pill.is-legacy {
+            background: rgba(16, 185, 129, 0.12);
+            color: #047857;
+            border-color: rgba(16, 185, 129, 0.28);
+        }
+        html.dark-mode .qc-domain-pill {
+            color: #c7d2fe;
+            border-color: rgba(129, 140, 248, 0.35);
+        }
+        html.dark-mode .qc-domain-pill.is-legacy {
+            background: rgba(16, 185, 129, 0.16);
+            color: #6ee7b7;
+            border-color: rgba(16, 185, 129, 0.32);
+        }
+        /* Header & Scaling Anti-Overlap Guards */
+        .app-header-actions {
+            max-width: none !important;
+            height: auto !important;
+            min-height: 38px;
+            flex-wrap: wrap;
+        }
+        #fileInfo {
+            height: auto !important;
+            min-height: 36px;
+            max-width: min(46vw, 360px);
+        }
+        @media (max-width: 640px) {
+            #fileInfo { max-width: min(46vw, 188px); padding: 4px 8px !important; }
+            .app-header-project-name { max-width: 76px !important; }
+        }
+        @media (max-width: 390px) {
+            .app-header-project-copy > span { display: none; }
+        }
+        /* Dark-mode polish for dynamically injected warning dialogs */
+        html.dark-mode #malformedTagPopup > div {
+            background-color: var(--surface-card) !important;
+            border-color: var(--border-default) !important;
+        }
+        html.dark-mode #malformedTagPopup .bg-amber-50 {
+            background-color: rgba(245, 158, 11, 0.14) !important;
+            border-color: rgba(245, 158, 11, 0.3) !important;
+        }
+        html.dark-mode #tpMalformedTagPopup > div > div:first-child {
+            background: rgba(245, 158, 11, 0.15) !important;
+            border-bottom-color: rgba(245, 158, 11, 0.32) !important;
+            color: var(--text-primary) !important;
+        }
+    
+    .login-option { width: auto !important; height: 36px !important; padding: 0 12px !important; border-radius: 8px !important; gap: 8px !important; background: var(--surface-subtle) !important; }
+    .login-option img { width: 20px !important; height: 20px !important; }
+    @media (min-width: 640px) { .login-label { display: inline !important; font-size: 12px; font-weight: 600; color: var(--text-primary); } }
+    .user-profile { width: 36px !important; height: 36px !important; padding: 0 !important; }
+    .user-avatar { width: 36px !important; height: 36px !important; }
+    .lookup-row { flex-wrap: wrap; }
+    .lookup-row .field { min-width: 200px; }
+
   </style>
 </head>
 <body>
@@ -825,8 +1055,8 @@
   <header class="topbar">
     <div class="topbar-left">
       <button type="button" class="button menu-toggle" aria-label="Mở menu điều hướng" aria-controls="mainSidebar" aria-expanded="false" onclick="toggleSidebar()"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+                <button type="button" id="desktopSidebarToggle" onclick="toggleDesktopSidebar()" aria-label="Thu gọn hoặc mở thanh điều hướng" aria-pressed="false" title="Thu gọn thanh điều hướng" class="qc-desktop-sidebar-btn"><i class="fa-solid fa-table-columns text-xs" aria-hidden="true"></i></button>
       <h2 class="topbar-heading">Tạo Report Sheet</h2>
-      <button type="button" id="themeToggle" class="theme-toggle-btn" aria-label="Chuyển chế độ màu" title="Chuyển chế độ màu" onclick="toggleTheme()"><i class="fa-solid fa-moon" aria-hidden="true"></i></button>
     </div>
     <div class="top-actions">
       <div class="gas-auth-wrap">
@@ -838,8 +1068,9 @@
           <i class="fa-solid fa-key" aria-hidden="true"></i><span id="btnAuthorizeReportGasText">Cấp quyền Sheet/Drive</span>
         </button>
       </div>
+      <button type="button" id="themeToggle" class="theme-toggle-btn" aria-label="Chuyển chế độ màu" title="Chuyển chế độ màu" onclick="toggleTheme()"><i class="fa-solid fa-moon" aria-hidden="true"></i></button>
       <div id="authSection" class="auth-section">
-        <div id="g_id_onload" data-client_id="149310433677-uvpoilv41na98qdjlj58cpmfl8u9946e.apps.googleusercontent.com" data-hd="enotion.io" data-callback="handleCredentialResponse" data-auto_prompt="false"></div>
+        <div id="g_id_onload" data-client_id="149310433677-uvpoilv41na98qdjlj58cpmfl8u9946e.apps.googleusercontent.com" data-callback="handleCredentialResponse" data-auto_prompt="false"></div>
         <div id="loginOption" class="login-option">
           <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" alt="Guest">
           <span class="login-label">Đăng nhập</span>
@@ -850,7 +1081,12 @@
           <span id="userNameDisplay" class="user-name"></span>
           <i class="fa-solid fa-caret-down" aria-hidden="true"></i>
         </button>
-        <div id="userDropdown" class="user-dropdown auth-hidden" role="menu">
+        <div id="userDropdown" class="user-dropdown auth-hidden" role="menu" style="width:224px;">
+          <div style="padding:10px 14px;border-bottom:1px solid var(--line);">
+            <div id="userDropdownName" style="font-size:12px;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
+            <div id="userEmailDisplay" style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px;"></div>
+            <span id="userDomainBadge" class="qc-domain-pill" hidden></span>
+          </div>
           <button type="button" role="menuitem" onclick="handleLogout()"><i class="fa-solid fa-arrow-right-from-bracket"></i>　Đăng xuất</button>
         </div>
       </div>
@@ -1046,7 +1282,7 @@
      * KHÔNG phải email đăng nhập vào QC Portal (Google Sign-In của portal chỉ dùng để nhận diện người dùng).
      * Vì vậy ta ping Apps Script để lấy email thực sự đang chạy và so sánh với email đăng nhập portal.
      */
-    function getActiveReportGasUrl() { return PROGRESS_API_URL; }
+    function getActiveReportGasUrl(modeOverride) { return resolvePortalGasUrl(PROGRESS_API_URL, modeOverride); }
 
     function pingGasUrlOnce(targetUrl, timeoutMs = 8000) {
       return new Promise(resolve => {
@@ -1162,12 +1398,16 @@
 
       let ok = false;
       try {
-        const probe = await pingGasUrlOnce(PROGRESS_API_URL, 8000);
+        let probe = await pingGasUrlOnce(getActiveReportGasUrl(), 8000);
+        if (!probe.ok && reportGasRoutingMode !== 'universal') {
+          const uniProbe = await pingGasUrlOnce(getActiveReportGasUrl('universal'), 8000);
+          if (uniProbe.ok) { reportGasRoutingMode = 'universal'; probe = uniProbe; }
+        }
         const portalEmail = String(loggedInUser.email || '').trim().toLowerCase();
         if (probe.ok) {
           ok = true;
           activeGasUserEmail = probe.email || '';
-          if (activeGasUserEmail && portalEmail && activeGasUserEmail.toLowerCase() !== portalEmail) {
+          if (activeGasUserEmail && portalEmail && !isSamePortalUserEmail(activeGasUserEmail, portalEmail)) {
             setReportGasAuthUI('mismatch', buildAccountMismatchMessage(activeGasUserEmail));
             const key = activeGasUserEmail.toLowerCase() + '|' + portalEmail;
             if (lastGasMismatchToastKey !== key) {
@@ -1196,7 +1436,8 @@
         showToast('Yêu cầu đăng nhập', 'Hãy đăng nhập Google trước khi cấp quyền Sheet/Drive.', true);
         return;
       }
-      const authUrl = PROGRESS_API_URL + (PROGRESS_API_URL.includes('?') ? '&' : '?') + 'action=authorize';
+      const activeGasBase = getActiveReportGasUrl();
+      const authUrl = activeGasBase + (activeGasBase.includes('?') ? '&' : '?') + 'action=authorize';
       const popup = window.open(authUrl, '_blank', 'width=540,height=700');
       reportGasPopup = popup;
       if (!popup) {
@@ -1254,7 +1495,7 @@
         if (isClosed) return;
         pingInFlight = true;
         try {
-          const res = await pingGasUrlOnce(PROGRESS_API_URL, 6000);
+          const res = await pingGasUrlOnce(getActiveReportGasUrl(), 6000);
           if (res.ok) finish(true);
         } finally {
           pingInFlight = false;
@@ -1353,13 +1594,23 @@
       };
       const timeoutId = setTimeout(() => finish(onError, new Error('Hết thời gian chờ Jira Proxy.')), timeoutMs);
       window[callbackName] = data => finish(onSuccess, data);
-      script.onerror = () => finish(onError, new Error('Không kết nối được Jira Proxy.'));
+      script.onerror = () => {
+        if (!finished && jiraGasRoutingMode !== 'universal') {
+          finished = true;
+          cleanup();
+          jiraGasRoutingMode = 'universal';
+          requestJiraJsonp(params, onSuccess, onError, timeoutMs);
+          return;
+        }
+        finish(onError, new Error('Không kết nối được Jira Proxy.'));
+      };
       const query = new URLSearchParams(params || {});
       const portalEmail = getCurrentUserEmail();
       if (portalEmail) query.set('portalUser', portalEmail);
       query.set('callback', callbackName);
       query.set('_t', Date.now());
-      script.src = JIRA_PROXY_API_URL + (JIRA_PROXY_API_URL.includes('?') ? '&' : '?') + query.toString();
+      const activeJiraUrl = resolvePortalGasUrl(JIRA_PROXY_API_URL);
+      script.src = activeJiraUrl + (activeJiraUrl.includes('?') ? '&' : '?') + query.toString();
       document.body.appendChild(script);
     }
 
@@ -2322,7 +2573,11 @@
       } catch (e) { localStorage.removeItem('jira_google_user'); }
       loggedInUser = user;
       const nextEmail = getCurrentUserEmail();
+      if (nextEmail) migrateLegacyPortalStorage(nextEmail);
+      syncUserDropdownMeta(user);
       if (lastTpAuthenticatedEmail !== nextEmail) {
+        reportGasRoutingMode = 'domain';
+        jiraGasRoutingMode = 'domain';
         lastTpAuthenticatedEmail = nextEmail;
         if (selectedRecentJiraProject) deselectRecentJiraProject(true);
         else renderRecentJiraProjects();
@@ -2479,7 +2734,10 @@
         if (reportGasAccountMismatch) { reject(new Error(buildAccountMismatchMessage(activeGasUserEmail))); return; }
         const url = new URL(getActiveReportGasUrl());
         // Gửi email portal để Apps Script tự đối chiếu với tài khoản thực sự đang chạy (từ chối nếu lệch).
-        if (getPortalEmail()) url.searchParams.set('expectedUser', getPortalEmail());
+        const expectedEmail = (activeGasUserEmail && isSamePortalUserEmail(activeGasUserEmail, getPortalEmail()))
+          ? activeGasUserEmail.toLowerCase()
+          : getPortalEmail();
+        if (expectedEmail) url.searchParams.set('expectedUser', expectedEmail);
         Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, String(value ?? '')));
         url.searchParams.set('callback', callback); url.searchParams.set('_t', Date.now());
         const script = document.createElement('script'); let settled = false;
@@ -2502,7 +2760,13 @@
           }
         };
         script.onerror = () => {
-          if (settled) return; settled = true; clearTimeout(timer); delete window[callback]; cleanup();
+          if (settled) return;
+          settled = true; clearTimeout(timer); delete window[callback]; cleanup();
+          if (reportGasRoutingMode !== 'universal') {
+            reportGasRoutingMode = 'universal';
+            jsonp(params, timeoutMs).then(resolve, reject);
+            return;
+          }
           setReportGasAuthUI('unauthorized', 'Cần bấm "Cấp quyền Sheet/Drive" để thao tác với Google Sheet & Drive.');
           reject(new Error('Chưa cấp quyền Google Sheet/Drive hoặc lỗi mạng. Hãy bấm nút "Cấp quyền Sheet/Drive" rồi thử lại.'));
         };
@@ -3576,5 +3840,29 @@
       if (document.visibilityState === 'visible') checkLatestDeployVersion(false);
     }, 180000);
   </script>
+    <script>
+        function toggleDesktopSidebar() {
+            const collapsed = document.body.classList.toggle('qc-sidebar-collapsed');
+            try { localStorage.setItem('qc_sidebar_collapsed', collapsed ? '1' : '0'); } catch (e) {}
+            const btn = document.getElementById('desktopSidebarToggle');
+            if (btn) {
+                btn.setAttribute('aria-pressed', String(collapsed));
+                btn.title = collapsed ? 'Mở thanh điều hướng' : 'Thu gọn thanh điều hướng';
+            }
+            if (typeof tagPriorityChartInstance !== 'undefined' && tagPriorityChartInstance) {
+                setTimeout(function() { try { tagPriorityChartInstance.resize(); } catch (e) {} }, 240);
+            }
+            if (typeof priorityDoughnutChartInstance !== 'undefined' && priorityDoughnutChartInstance) {
+                setTimeout(function() { try { priorityDoughnutChartInstance.resize(); } catch (e) {} }, 240);
+            }
+        }
+        (function initDesktopSidebarState() {
+            try {
+                if (localStorage.getItem('qc_sidebar_collapsed') === '1') {
+                    document.body.classList.add('qc-sidebar-collapsed');
+                }
+            } catch (e) {}
+        })();
+    </script>
 </body>
 </html>
