@@ -53,12 +53,40 @@
             return match ? match[1] : clean;
         }
 
-        function isSamePortalUserEmail(emailA, emailB) {
+        function extractPortalEmployeeId(email, displayName) {
+            const dn = String(displayName || '').trim();
+            const mDn = dn.match(/^\s*\[?0*(\d{1,5})\]?\s*[-–—:|]/);
+            if (mDn) return mDn[1];
+            const clean = String(email || '').trim().toLowerCase();
+            const mEm = clean.match(/^([^@\s]+)@(tekgon\.com|enotion\.io)$/i);
+            if (mEm) {
+                const mId = mEm[1].match(/(?:^|[._-])0*(\d{2,5})(?:$|[._-])/);
+                if (mId) return mId[1];
+            }
+            return '';
+        }
+
+        function isSamePortalUserEmail(emailA, emailB, nameA = '', nameB = '') {
             const a = String(emailA || '').trim().toLowerCase();
             const b = String(emailB || '').trim().toLowerCase();
-            if (!a || !b) return false;
-            if (a === b) return true;
-            return isAllowedPortalEmail(a) && isAllowedPortalEmail(b) && normalizePortalIdentity(a) === normalizePortalIdentity(b);
+            if (a && b && a === b) return true;
+            const ma = a.match(/^([^@\s]+)@(tekgon\.com|enotion\.io)$/i);
+            const mb = b.match(/^([^@\s]+)@(tekgon\.com|enotion\.io)$/i);
+            if (a && b) {
+                if (!ma || !mb || ma[2].toLowerCase() === mb[2].toLowerCase()) return false;
+                if (ma[1].toLowerCase() === mb[1].toLowerCase()) return true;
+            } else if (!(ma || mb)) {
+                return false;
+            }
+            const idA = extractPortalEmployeeId(a, nameA);
+            const idB = extractPortalEmployeeId(b, nameB);
+            if (idA && idB) return idA === idB;
+            const naLow = String(nameA || '').trim().toLowerCase();
+            const nbLow = String(nameB || '').trim().toLowerCase();
+            const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            if (mb && mb[1].length >= 3 && new RegExp('(?:^|[^a-z0-9])' + esc(mb[1]) + '(?:$|[^a-z0-9])').test(naLow)) return true;
+            if (ma && ma[1].length >= 3 && new RegExp('(?:^|[^a-z0-9])' + esc(ma[1]) + '(?:$|[^a-z0-9])').test(nbLow)) return true;
+            return false;
         }
 
         function getAlternatePortalEmail(email) {
@@ -69,16 +97,28 @@
             return match[1] + '@' + otherDomain;
         }
 
-        function migrateLegacyPortalStorage(email) {
+        function migrateLegacyPortalStorage(email, displayName = '') {
             const current = String(email || '').trim().toLowerCase();
+            if (!current || !isAllowedPortalEmail(current)) return;
             const alt = getAlternatePortalEmail(current);
-            if (!current || !alt) return;
             ['jira_recent_projects_v1:', 'jira_selected_site:', 'jira_custom_sheet_map_v1:'].forEach(function(prefix) {
                 try {
                     const curVal = localStorage.getItem(prefix + current);
-                    const altVal = localStorage.getItem(prefix + alt);
-                    if ((!curVal || curVal === '[]' || curVal === '{}') && altVal) {
-                        localStorage.setItem(prefix + current, altVal);
+                    if (curVal && curVal !== '[]' && curVal !== '{}') return;
+                    let donorVal = alt ? localStorage.getItem(prefix + alt) : null;
+                    if (!donorVal) {
+                        for (let i = 0; i < localStorage.length; i++) {
+                            const k = localStorage.key(i) || '';
+                            if (k.indexOf(prefix) !== 0) continue;
+                            const oldOwner = k.slice(prefix.length).toLowerCase();
+                            if (oldOwner && oldOwner !== current && isSamePortalUserEmail(current, oldOwner, displayName, '')) {
+                                donorVal = localStorage.getItem(k);
+                                if (donorVal && donorVal !== '[]' && donorVal !== '{}') break;
+                            }
+                        }
+                    }
+                    if (donorVal && donorVal !== '[]' && donorVal !== '{}') {
+                        localStorage.setItem(prefix + current, donorVal);
                     }
                 } catch (e) {}
             });
@@ -1407,7 +1447,7 @@
         if (probe.ok) {
           ok = true;
           activeGasUserEmail = probe.email || '';
-          if (activeGasUserEmail && portalEmail && !isSamePortalUserEmail(activeGasUserEmail, portalEmail)) {
+          if (activeGasUserEmail && portalEmail && !isSamePortalUserEmail(activeGasUserEmail, portalEmail, '', (loggedInUser && loggedInUser.name) || '')) {
             setReportGasAuthUI('mismatch', buildAccountMismatchMessage(activeGasUserEmail));
             const key = activeGasUserEmail.toLowerCase() + '|' + portalEmail;
             if (lastGasMismatchToastKey !== key) {
@@ -1607,6 +1647,7 @@
       const query = new URLSearchParams(params || {});
       const portalEmail = getCurrentUserEmail();
       if (portalEmail) query.set('portalUser', portalEmail);
+      if (loggedInUser && loggedInUser.name) query.set('portalName', String(loggedInUser.name).trim());
       query.set('callback', callbackName);
       query.set('_t', Date.now());
       const activeJiraUrl = resolvePortalGasUrl(JIRA_PROXY_API_URL);
@@ -2573,7 +2614,7 @@
       } catch (e) { localStorage.removeItem('jira_google_user'); }
       loggedInUser = user;
       const nextEmail = getCurrentUserEmail();
-      if (nextEmail) migrateLegacyPortalStorage(nextEmail);
+      if (nextEmail) migrateLegacyPortalStorage(nextEmail, (user && user.name) || '');
       syncUserDropdownMeta(user);
       if (lastTpAuthenticatedEmail !== nextEmail) {
         reportGasRoutingMode = 'domain';
@@ -2734,10 +2775,12 @@
         if (reportGasAccountMismatch) { reject(new Error(buildAccountMismatchMessage(activeGasUserEmail))); return; }
         const url = new URL(getActiveReportGasUrl());
         // Gửi email portal để Apps Script tự đối chiếu với tài khoản thực sự đang chạy (từ chối nếu lệch).
-        const expectedEmail = (activeGasUserEmail && isSamePortalUserEmail(activeGasUserEmail, getPortalEmail()))
+        const portalDisplayName = (loggedInUser && loggedInUser.name) ? String(loggedInUser.name).trim() : '';
+        const expectedEmail = (activeGasUserEmail && isSamePortalUserEmail(activeGasUserEmail, getPortalEmail(), '', portalDisplayName))
           ? activeGasUserEmail.toLowerCase()
           : getPortalEmail();
         if (expectedEmail) url.searchParams.set('expectedUser', expectedEmail);
+        if (portalDisplayName) url.searchParams.set('expectedUserName', portalDisplayName);
         Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, String(value ?? '')));
         url.searchParams.set('callback', callback); url.searchParams.set('_t', Date.now());
         const script = document.createElement('script'); let settled = false;
