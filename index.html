@@ -59,10 +59,87 @@
 
     <script>
         let loggedInUser = null;
-        const ALLOWED_PORTAL_DOMAIN = 'enotion.io';
+        const ALLOWED_PORTAL_DOMAINS = ['tekgon.com', 'enotion.io'];
+        let reportGasRoutingMode = 'domain';
+        let jiraGasRoutingMode = 'domain';
 
         function isAllowedPortalEmail(email) {
-            return /^[^@\s]+@enotion\.io$/i.test(String(email || '').trim());
+            return /^[^@\s]+@(tekgon\.com|enotion\.io)$/i.test(String(email || '').trim());
+        }
+
+        function getPortalEmailDomain(email) {
+            const clean = String(email || (typeof loggedInUser !== 'undefined' && loggedInUser && loggedInUser.email) || '').trim().toLowerCase();
+            const match = clean.match(/@(tekgon\.com|enotion\.io)$/i);
+            return match ? match[1].toLowerCase() : 'tekgon.com';
+        }
+
+        function normalizePortalIdentity(email) {
+            const clean = String(email || '').trim().toLowerCase();
+            const match = clean.match(/^([^@\s]+)@(tekgon\.com|enotion\.io)$/i);
+            return match ? match[1] : clean;
+        }
+
+        function isSamePortalUserEmail(emailA, emailB) {
+            const a = String(emailA || '').trim().toLowerCase();
+            const b = String(emailB || '').trim().toLowerCase();
+            if (!a || !b) return false;
+            if (a === b) return true;
+            return isAllowedPortalEmail(a) && isAllowedPortalEmail(b) && normalizePortalIdentity(a) === normalizePortalIdentity(b);
+        }
+
+        function getAlternatePortalEmail(email) {
+            const clean = String(email || '').trim().toLowerCase();
+            const match = clean.match(/^([^@\s]+)@(tekgon\.com|enotion\.io)$/i);
+            if (!match) return '';
+            const otherDomain = match[2] === 'tekgon.com' ? 'enotion.io' : 'tekgon.com';
+            return match[1] + '@' + otherDomain;
+        }
+
+        function migrateLegacyPortalStorage(email) {
+            const current = String(email || '').trim().toLowerCase();
+            const alt = getAlternatePortalEmail(current);
+            if (!current || !alt) return;
+            ['jira_recent_projects_v1:', 'jira_selected_site:', 'jira_custom_sheet_map_v1:'].forEach(function(prefix) {
+                try {
+                    const curVal = localStorage.getItem(prefix + current);
+                    const altVal = localStorage.getItem(prefix + alt);
+                    if ((!curVal || curVal === '[]' || curVal === '{}') && altVal) {
+                        localStorage.setItem(prefix + current, altVal);
+                    }
+                } catch (e) {}
+            });
+        }
+
+        function resolvePortalGasUrl(rawUrl, modeOverride) {
+            const str = String(rawUrl || '');
+            if (!str.includes('script.google.com')) return str;
+            const isJiraProxy = str.includes('AKfycbwsjm9uO59mD');
+            const activeMode = modeOverride || (isJiraProxy ? jiraGasRoutingMode : reportGasRoutingMode);
+            if (activeMode === 'universal') {
+                return str.replace(/\/a\/macros\/[^/]+\/s\//, '/macros/s/');
+            }
+            const domain = getPortalEmailDomain();
+            return str.replace(/\/a\/macros\/[^/]+\/s\//, '/a/macros/' + domain + '/s/');
+        }
+
+        function syncUserDropdownMeta(user) {
+            const nameEl = document.getElementById('userNameDisplay');
+            const ddNameEl = document.getElementById('userDropdownName');
+            const emailEl = document.getElementById('userEmailDisplay');
+            const badgeEl = document.getElementById('userDomainBadge');
+            if (nameEl && !nameEl.classList.contains('user-name')) nameEl.textContent = (user && user.name) || 'QC Member';
+            if (ddNameEl) ddNameEl.textContent = (user && user.name) || 'QC Member';
+            if (emailEl) emailEl.textContent = (user && user.email) || '';
+            if (badgeEl) {
+                if (user && user.email) {
+                    const dom = getPortalEmailDomain(user.email);
+                    badgeEl.textContent = '@' + dom;
+                    badgeEl.className = 'qc-domain-pill ' + (dom === 'tekgon.com' ? 'is-tekgon' : 'is-legacy');
+                    badgeEl.hidden = false;
+                } else {
+                    badgeEl.hidden = true;
+                }
+            }
         }
 
         function decodeJwtResponse(token) {
@@ -88,8 +165,8 @@
                 }
                 if (typeof showToast === 'function') {
                     showToast(
-                        'Chỉ hỗ trợ tài khoản @enotion.io',
-                        `Tài khoản ${email || 'vừa chọn'} không thuộc tên miền @enotion.io. Vui lòng đăng nhập bằng email công ty @enotion.io.`,
+                        'Chỉ hỗ trợ email công ty (@tekgon.com / @enotion.io)',
+                        `Tài khoản ${email || 'vừa chọn'} không thuộc miền @tekgon.com hoặc @enotion.io. Vui lòng đăng nhập bằng email công ty.`,
                         true
                     );
                 }
@@ -348,7 +425,7 @@
             flex: 0 0 64px !important;
         }
         /* Animate UI press feedback tokens: scale.press (0.97), quick ease-out. */
-        :where(button[aria-label]) { min-inline-size: 44px; min-block-size: 44px; }
+        /* Removed destructive 44px override on small icon/chip buttons to prevent UI overlap */
         button:not(:disabled), a[href] { transition-property: scale, color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter; }
         :where(button:not(:disabled), a[href]) { transition-duration: 120ms; transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
         :where(button:not(:disabled), a[href]):active { scale: 0.97; }
@@ -362,6 +439,148 @@
             *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
             :where(button:not(:disabled), a[href]):active { scale: 1; }
             .qc-skip-link { transition: none !important; }
+        }
+    
+        /* === QC PORTAL PRO MAX v2: RESPONSIVE & ANTI-OVERLAP DESIGN SYSTEM === */
+        html, body {
+            height: 100vh;
+            height: 100dvh;
+            max-width: 100vw;
+            overflow-x: hidden;
+        }
+        #mainSidebar, .app-sidebar {
+            height: 100vh !important;
+            height: 100dvh !important;
+            z-index: 55 !important;
+            transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+        }
+        #sidebarOverlay, .sidebar-overlay {
+            z-index: 50 !important;
+        }
+        @media (min-width: 768px) {
+            body.qc-sidebar-collapsed #mainSidebar,
+            body.qc-sidebar-collapsed .app-sidebar {
+                width: 0 !important;
+                min-width: 0 !important;
+                border-right-width: 0 !important;
+                overflow: hidden !important;
+            }
+        }
+        header.app-header, header.topbar, body > div > header {
+            position: relative;
+            z-index: 45 !important;
+            height: auto !important;
+            min-height: 64px !important;
+            max-height: none !important;
+            flex: 0 0 auto !important;
+            padding-top: 8px !important;
+            padding-bottom: 8px !important;
+            flex-wrap: wrap;
+            row-gap: 8px;
+        }
+        main#main-content {
+            position: relative;
+            z-index: 0;
+            min-width: 0;
+        }
+        #toast-container {
+            z-index: 140 !important;
+        }
+        .qc-desktop-sidebar-btn {
+            display: none;
+            width: 36px;
+            height: 36px;
+            flex-shrink: 0;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            border: 1px solid var(--border-default, #e2e8f0);
+            background: var(--surface-subtle, #f8fafc);
+            color: var(--text-secondary, #475569);
+            cursor: pointer;
+            transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+        }
+        .qc-desktop-sidebar-btn:hover {
+            background: var(--surface-muted, #f1f5f9);
+            color: var(--accent-primary, #4f46e5);
+            border-color: rgba(99, 102, 241, 0.35);
+        }
+        .qc-desktop-sidebar-btn:focus-visible {
+            outline: 2px solid var(--accent-primary, #4f46e5);
+            outline-offset: 2px;
+        }
+        html.dark-mode .qc-desktop-sidebar-btn {
+            background: var(--surface-muted, #1e293b);
+            border-color: var(--border-strong, #334155);
+            color: var(--text-secondary, #cbd5e1);
+        }
+        html.dark-mode .qc-desktop-sidebar-btn:hover {
+            background: #26334d;
+            color: #a5b4fc;
+        }
+        @media (min-width: 768px) {
+            .qc-desktop-sidebar-btn { display: inline-flex; }
+        }
+        .qc-domain-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 5px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            background: var(--accent-soft, #eef2ff);
+            color: var(--accent-primary, #4f46e5);
+            border: 1px solid rgba(99, 102, 241, 0.25);
+        }
+        .qc-domain-pill.is-legacy {
+            background: rgba(16, 185, 129, 0.12);
+            color: #047857;
+            border-color: rgba(16, 185, 129, 0.28);
+        }
+        html.dark-mode .qc-domain-pill {
+            color: #c7d2fe;
+            border-color: rgba(129, 140, 248, 0.35);
+        }
+        html.dark-mode .qc-domain-pill.is-legacy {
+            background: rgba(16, 185, 129, 0.16);
+            color: #6ee7b7;
+            border-color: rgba(16, 185, 129, 0.32);
+        }
+        /* Header & Scaling Anti-Overlap Guards */
+        .app-header-actions {
+            max-width: none !important;
+            height: auto !important;
+            min-height: 38px;
+            flex-wrap: wrap;
+        }
+        #fileInfo {
+            height: auto !important;
+            min-height: 36px;
+            max-width: min(46vw, 360px);
+        }
+        @media (max-width: 640px) {
+            #fileInfo { max-width: min(46vw, 188px); padding: 4px 8px !important; }
+            .app-header-project-name { max-width: 76px !important; }
+        }
+        @media (max-width: 390px) {
+            .app-header-project-copy > span { display: none; }
+        }
+        /* Dark-mode polish for dynamically injected warning dialogs */
+        html.dark-mode #malformedTagPopup > div {
+            background-color: var(--surface-card) !important;
+            border-color: var(--border-default) !important;
+        }
+        html.dark-mode #malformedTagPopup .bg-amber-50 {
+            background-color: rgba(245, 158, 11, 0.14) !important;
+            border-color: rgba(245, 158, 11, 0.3) !important;
+        }
+        html.dark-mode #tpMalformedTagPopup > div > div:first-child {
+            background: rgba(245, 158, 11, 0.15) !important;
+            border-bottom-color: rgba(245, 158, 11, 0.32) !important;
+            color: var(--text-primary) !important;
         }
     </style>
 </head>
@@ -418,6 +637,7 @@
                 <button type="button" onclick="toggleSidebar()" aria-label="Mở menu điều hướng" aria-controls="mainSidebar" aria-expanded="false" class="md:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-slate-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition">
                     <i class="fa-solid fa-bars text-base" aria-hidden="true"></i>
                 </button>
+                <button type="button" id="desktopSidebarToggle" onclick="toggleDesktopSidebar()" aria-label="Thu gọn hoặc mở thanh điều hướng" aria-pressed="false" title="Thu gọn thanh điều hướng" class="qc-desktop-sidebar-btn"><i class="fa-solid fa-table-columns text-xs" aria-hidden="true"></i></button>
                 <h1 class="app-header-heading text-base sm:text-lg font-bold tracking-tight text-slate-900">Báo Cáo Daily</h1>
             </div>
 
@@ -434,7 +654,7 @@
                 </button>
 
                 <div id="authSection" class="relative flex items-center min-h-[36px]">
-                    <div id="g_id_onload" data-client_id="149310433677-uvpoilv41na98qdjlj58cpmfl8u9946e.apps.googleusercontent.com" data-hd="enotion.io" data-callback="handleCredentialResponse" data-auto_prompt="false"></div>
+                    <div id="g_id_onload" data-client_id="149310433677-uvpoilv41na98qdjlj58cpmfl8u9946e.apps.googleusercontent.com" data-callback="handleCredentialResponse" data-auto_prompt="false"></div>
                     <div id="loginOption" class="relative cursor-pointer flex items-center gap-2 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-200 transition overflow-hidden h-9">
                         <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="w-5 h-5 rounded-full border border-slate-300 bg-white object-cover" alt="Guest">
                         <span class="text-slate-700 font-semibold text-xs hidden sm:block">Đăng nhập</span>
@@ -445,7 +665,12 @@
                     <button type="button" id="userProfileBtn" aria-label="Tài khoản người dùng" title="Tài khoản người dùng" aria-haspopup="true" aria-expanded="false" aria-controls="userDropdown" class="hidden relative cursor-pointer flex items-center justify-center p-0 bg-transparent hover:bg-transparent rounded-full border-0 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" onclick="toggleUserDropdown(event)">
                         <img id="userAvatar" src="" class="w-9 h-9 rounded-full border border-slate-300 bg-white object-cover" alt="User avatar">
                     </button>
-                    <div id="userDropdown" role="menu" class="hidden absolute right-0 top-full mt-2 w-48 bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden z-[70]">
+                    <div id="userDropdown" role="menu" class="hidden absolute right-0 top-full mt-2 w-56 bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden z-[70]">
+                        <div class="px-4 py-2.5 border-b border-slate-100">
+                            <p id="userNameDisplay" class="text-xs font-bold text-slate-800 truncate"></p>
+                            <p id="userEmailDisplay" class="text-[11px] text-slate-500 truncate"></p>
+                            <span id="userDomainBadge" class="qc-domain-pill" hidden></span>
+                        </div>
                         <button type="button" role="menuitem" onclick="handleLogout()" class="w-full flex items-center gap-2.5 px-4 py-3 text-left text-rose-600 hover:bg-rose-50 text-xs font-semibold cursor-pointer transition">
                             <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Đăng xuất
                         </button>
@@ -590,7 +815,7 @@
                             </div>
                         </section>
 
-                        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full" aria-label="Chỉ số tổng quan">
+                        <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 w-full" aria-label="Chỉ số tổng quan">
                             <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between gap-4 hover:border-indigo-300 transition-colors">
                                 <div>
                                     <p class="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Ticket Được Chọn</p>
@@ -624,7 +849,7 @@
                         
                         <div id="reportSetupGrid" class="grid grid-cols-1 xl:grid-cols-2 gap-5 items-stretch">
                         <!-- ================= GIAO DIỆN FORM CẤU HÌNH HIỆN ĐẠI ================= -->
-                        <section id="reportInfoCard" class="report-setup-card bg-white rounded-xl shadow-sm border border-slate-200 w-full h-full flex flex-col overflow-hidden">
+                        <section id="reportInfoCard" class="report-setup-card bg-white rounded-xl shadow-sm border border-slate-200 w-full h-full flex flex-col overflow-visible">
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5 bg-slate-50/70">
                                 <h3 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
                                     <i class="fa-solid fa-file-signature text-indigo-600" aria-hidden="true"></i> Thông tin Báo Cáo
@@ -644,9 +869,9 @@
                                         </div>
                                         <div class="space-y-1">
                                             <label for="reportVersionGameTextInput" class="block text-xs font-semibold text-slate-600">Version Game &amp; Ngày Build</label>
-                                            <div class="flex items-center gap-2">
-                                                <input type="text" id="reportVersionGameTextInput" oninput="syncVersionGameValue()" placeholder="VD: 1.0.0" class="min-w-0 flex-1 h-10 px-3 text-sm text-slate-900 bg-slate-50/50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors" aria-label="Version Game" />
-                                                <input type="date" id="reportVersionGameDateInput" onchange="syncVersionGameValue()" class="w-[136px] shrink-0 h-10 px-2 text-xs text-slate-700 bg-slate-50/50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer transition-colors" aria-label="Chọn ngày version game" title="Chọn ngày version game" />
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <input type="text" id="reportVersionGameTextInput" oninput="syncVersionGameValue()" placeholder="VD: 1.0.0" class="min-w-[110px] flex-1 h-10 px-3 text-sm text-slate-900 bg-slate-50/50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors" aria-label="Version Game" />
+                                                <input type="date" id="reportVersionGameDateInput" onchange="syncVersionGameValue()" class="w-full sm:w-[136px] shrink-0 h-10 px-2 text-xs text-slate-700 bg-slate-50/50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer transition-colors" aria-label="Chọn ngày version game" title="Chọn ngày version game" />
                                                 <input type="hidden" id="reportVersionGameInput" />
                                             </div>
                                         </div>
@@ -736,7 +961,7 @@
                             </div>
                         </section>
 
-                        <section id="reportConfigCard" class="report-setup-card bg-white rounded-xl shadow-sm border border-slate-200 w-full h-full flex flex-col overflow-hidden">
+                        <section id="reportConfigCard" class="report-setup-card bg-white rounded-xl shadow-sm border border-slate-200 w-full h-full flex flex-col overflow-visible">
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5 bg-slate-50/70">
                                 <h3 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
                                     <i class="fa-solid fa-sliders text-indigo-600" aria-hidden="true"></i> Bộ lọc &amp; Cấu hình Báo cáo
@@ -771,12 +996,12 @@
                                 </div>
                             </div>
 
-                            <div class="bg-slate-50/70 border border-slate-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="bg-slate-50/70 border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2.5">
                                 <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
                                     <label for="sheetNameInput" class="text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap">
                                         <i class="fa-solid fa-table text-indigo-600" aria-hidden="true"></i> Sheet Tiến Độ (API):
                                     </label>
-                                    <input type="text" id="sheetNameInput" oninput="saveGSheetApiData(true)" onchange="saveGSheetApiData(true)" placeholder="VD: 9684 hoặc 9683-213" class="w-full sm:w-[190px] h-9 bg-white border border-slate-200 text-slate-700 text-xs font-medium rounded-lg px-3 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                                    <input type="text" id="sheetNameInput" oninput="saveGSheetApiData(true)" onchange="saveGSheetApiData(true)" placeholder="VD: 9684 hoặc 9683-213" class="w-full sm:w-44 flex-1 min-w-[130px] h-9 bg-white border border-slate-200 text-slate-700 text-xs font-medium rounded-lg px-3 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
                                 </div>
                                 <div class="flex items-center gap-2 shrink-0">
                                     <span id="reportGasAuthBadge" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-500">
@@ -1035,10 +1260,8 @@
             return String((loggedInUser && loggedInUser.email) || '').trim().toLowerCase();
         }
 
-        function appendAuthUser(rawUrl) {
-            // URL /a/macros/enotion.io/ tự động định tuyến về phiên @enotion.io;
-            // tuyệt đối không gắn ?authuser= để tránh lỗi 404 script.google.com/accounts?authuser=N
-            return rawUrl;
+        function appendAuthUser(rawUrl, modeOverride) {
+            return resolvePortalGasUrl(rawUrl, modeOverride);
         }
 
         function getSelectedSiteStorageKey() {
@@ -1737,7 +1960,7 @@
             }
             if (msg && btn) {
                 if (!loggedInUser) {
-                    msg.textContent = 'Vui lòng đăng nhập bằng tài khoản Google @enotion.io ở góc trên bên phải trước.';
+                    msg.textContent = 'Vui lòng đăng nhập bằng email công ty (@tekgon.com hoặc @enotion.io) ở góc trên bên phải trước.';
                     btn.classList.add('hidden');
                 } else if (pending) {
                     msg.textContent = 'Đang kiểm tra / xác thực kết nối Jira...';
@@ -1917,10 +2140,10 @@
                 if (ok) {
                     const activeGasEmail = String(userEmail || '').trim().toLowerCase();
                     const portalEmail = getCurrentUserEmail();
-                    if (activeGasEmail && portalEmail && activeGasEmail !== portalEmail) {
+                    if (activeGasEmail && portalEmail && !isSamePortalUserEmail(activeGasEmail, portalEmail)) {
                         setReportGasAuthUI('unauthorized', `Trình duyệt đang chạy Apps Script bằng ${activeGasEmail} (khác ${portalEmail})`);
                         showToast(
-                            'Trùng phiên Google @enotion.io',
+                            'Trùng phiên Google Workspace',
                             `Chrome đang giữ ${activeGasEmail} làm tài khoản mặc định cho Apps Script. Để dùng ${portalEmail}, hãy đăng xuất ${activeGasEmail} khỏi Google hoặc mở Profile Chrome riêng.`,
                             true
                         );
@@ -1934,7 +2157,19 @@
             };
             const timer = setTimeout(() => finish(false), 12000);
             window[callback] = (data) => finish(Boolean(data && data.success), data?.user || '');
-            script.onerror = () => finish(false);
+            script.onerror = () => {
+                if (!settled && reportGasRoutingMode !== 'universal') {
+                    settled = true;
+                    reportGasAuthChecking = false;
+                    clearTimeout(timer);
+                    delete window[callback];
+                    if (script.parentNode) script.parentNode.removeChild(script);
+                    reportGasRoutingMode = 'universal';
+                    checkReportGasAuth(done);
+                    return;
+                }
+                finish(false);
+            };
             script.src = url.toString();
             document.body.appendChild(script);
         }
@@ -2324,24 +2559,34 @@
             };
             const timeoutId = setTimeout(() => finish(onError, new Error('Hết thời gian chờ Apps Script.')), timeoutMs);
             window[callbackName] = data => finish(onSuccess, data);
-            script.onerror = () => finish(onError, new Error('Không kết nối được Apps Script.'));
+            script.onerror = () => {
+                if (!finished && jiraGasRoutingMode !== 'universal') {
+                    finished = true;
+                    cleanup();
+                    jiraGasRoutingMode = 'universal';
+                    requestJiraJsonp(params, onSuccess, onError, timeoutMs);
+                    return;
+                }
+                finish(onError, new Error('Không kết nối được Apps Script.'));
+            };
             const query = new URLSearchParams(params || {});
             const portalEmail = getCurrentUserEmail();
             if (portalEmail) query.set('portalUser', portalEmail);
             query.set('callback', callbackName);
             query.set('_t', Date.now());
-            script.src = JIRA_PROXY_API_URL + (JIRA_PROXY_API_URL.includes('?') ? '&' : '?') + query.toString();
+            const activeJiraProxy = appendAuthUser(JIRA_PROXY_API_URL);
+            script.src = activeJiraProxy + (activeJiraProxy.includes('?') ? '&' : '?') + query.toString();
             document.body.appendChild(script);
         }
 
         function connectJiraAccount() {
             const portalEmail = getCurrentUserEmail();
             if (!loggedInUser || !portalEmail) {
-                setJiraConnectionUI(false, 'Đăng nhập Google (@enotion.io) để kết nối Jira');
-                showToast("Yêu cầu đăng nhập Google", "Hãy đăng nhập bằng tài khoản @enotion.io trước khi kết nối Jira.", true);
+                setJiraConnectionUI(false, 'Đăng nhập email công ty (@tekgon.com / @enotion.io) để kết nối Jira');
+                showToast("Yêu cầu đăng nhập Google", "Hãy đăng nhập bằng tài khoản @tekgon.com hoặc @enotion.io trước khi kết nối Jira.", true);
                 return;
             }
-            const connectUrlObj = new URL(JIRA_PROXY_API_URL);
+            const connectUrlObj = new URL(appendAuthUser(JIRA_PROXY_API_URL));
             connectUrlObj.searchParams.set('action', 'connect');
             connectUrlObj.searchParams.set('portalUser', portalEmail);
             const connectUrl = connectUrlObj.toString();
@@ -2433,8 +2678,8 @@
             requestJiraJsonp({ action: 'sites', withSpaces: '1', site: preferredSite }, data => {
                 if (sessionToken !== authSessionToken) return;
                 const currentEmail = getCurrentUserEmail();
-                if (data && data.portalUser && String(data.portalUser).toLowerCase() !== currentEmail) return;
-                if (data && data.jiraUser && data.jiraUser.email && String(data.jiraUser.email).toLowerCase() !== currentEmail) {
+                if (data && data.portalUser && !isSamePortalUserEmail(data.portalUser, currentEmail)) return;
+                if (data && data.jiraUser && data.jiraUser.email && !isSamePortalUserEmail(data.jiraUser.email, currentEmail)) {
                     jiraConnectionCheckPending = false;
                     jiraOAuthConnected = false;
                     renderJiraSites([]);
@@ -3113,7 +3358,7 @@
                         localStorage.removeItem('jira_google_user');
                         loggedInUser = null;
                         setTimeout(() => {
-                            showToast('Chỉ hỗ trợ tài khoản @enotion.io', 'Đã tự động đăng xuất tài khoản ngoài miền @enotion.io.', true);
+                            showToast('Chỉ hỗ trợ email công ty (@tekgon.com / @enotion.io)', 'Đã tự động đăng xuất tài khoản ngoài miền @tekgon.com / @enotion.io.', true);
                         }, 50);
                     }
                 } catch (e) {
@@ -3126,10 +3371,14 @@
 
             if (loggedInUser) {
                 const nextEmail = getCurrentUserEmail();
+                migrateLegacyPortalStorage(nextEmail);
                 if (lastAuthenticatedEmail !== nextEmail) {
+                    reportGasRoutingMode = 'domain';
+                    jiraGasRoutingMode = 'domain';
                     resetAllJiraUserState();
                     lastAuthenticatedEmail = nextEmail;
                 }
+                syncUserDropdownMeta(loggedInUser);
                 syncSharedRecentProjectsKey(getRecentJiraProjects());
                 jiraConnectionCheckPending = true;
                 renderJiraSites([]);
@@ -4846,7 +5095,7 @@
             const container = document.getElementById('createUpdateTaskRows');
             if (!container) return;
             const row = document.createElement('div');
-            row.className = 'grid min-w-[560px] grid-cols-[minmax(0,1fr)_210px_90px_auto] items-center gap-2';
+            row.className = 'grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_200px_88px_auto] items-center gap-2 p-2.5 sm:p-0 rounded-lg border border-slate-200/70 sm:border-0';
             const nameInput = document.createElement('input');
             nameInput.type = 'text'; nameInput.maxLength = 180; nameInput.placeholder = 'Tên file testcase'; nameInput.value = stripTestcaseGamePrefix(name);
             nameInput.className = 'min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-indigo-200';
@@ -5570,6 +5819,30 @@
                 document.getElementById('malformedTagPopup')?.remove();
             }
         });
+    </script>
+    <script>
+        function toggleDesktopSidebar() {
+            const collapsed = document.body.classList.toggle('qc-sidebar-collapsed');
+            try { localStorage.setItem('qc_sidebar_collapsed', collapsed ? '1' : '0'); } catch (e) {}
+            const btn = document.getElementById('desktopSidebarToggle');
+            if (btn) {
+                btn.setAttribute('aria-pressed', String(collapsed));
+                btn.title = collapsed ? 'Mở thanh điều hướng' : 'Thu gọn thanh điều hướng';
+            }
+            if (typeof tagPriorityChartInstance !== 'undefined' && tagPriorityChartInstance) {
+                setTimeout(function() { try { tagPriorityChartInstance.resize(); } catch (e) {} }, 240);
+            }
+            if (typeof priorityDoughnutChartInstance !== 'undefined' && priorityDoughnutChartInstance) {
+                setTimeout(function() { try { priorityDoughnutChartInstance.resize(); } catch (e) {} }, 240);
+            }
+        }
+        (function initDesktopSidebarState() {
+            try {
+                if (localStorage.getItem('qc_sidebar_collapsed') === '1') {
+                    document.body.classList.add('qc-sidebar-collapsed');
+                }
+            } catch (e) {}
+        })();
     </script>
 </body>
 </html>
