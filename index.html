@@ -1438,9 +1438,12 @@
 
             const siteName = siteObj ? formatWorkspaceName(siteObj) : '';
             const enotion = siteObj ? (siteName.toLowerCase() === 'enotion') : isEnotionWorkspace();
-            const savedJql = jql || (enotion
-                ? `project = ${projectKey} AND parent = ${epicKey} AND type IN (Bug, Improvement, Question) ORDER BY cf[10019] ASC`
-                : `project = ${projectKey} AND type IN ("Bug/Defect", Improvement, "Q&A") AND parent IN (${epicKey}, ${parentKey || epicKey}) ORDER BY cf[10019] ASC`);
+            const savedJql = jql || buildBoardTicketsJql({
+                isEnotion: enotion,
+                projectKey,
+                epicKey,
+                parentKey
+            });
 
             const existingList = getRecentJiraProjects();
             const draftIdentity = {
@@ -1601,15 +1604,15 @@
                     parentSummary: item.parentSummary || '',
                     projectName: resolvedTitle
                 };
-                const jql = item.jql || (String(item.siteName || '').toLowerCase() === 'enotion'
-                    ? `project = ${item.projectKey} AND parent = ${item.epicKey} AND type IN (Bug, Improvement, Question) ORDER BY cf[10019] ASC`
-                    : `project = ${item.projectKey} AND type IN ("Bug/Defect", Improvement, "Q&A") AND parent IN (${item.epicKey}, ${item.parentKey}) ORDER BY cf[10019] ASC`);
+                const isRecentEnotion = String(item.siteName || '').toLowerCase() === 'enotion';
+                const resolvedProjectKey = item.projectKey || item.spaceKey || '';
+                const hasStructuredTarget = Boolean(resolvedProjectKey && (isRecentEnotion ? item.epicKey : item.parentKey));
                 const siteLabel = document.getElementById('jiraSiteLabel'); if (siteLabel) siteLabel.textContent = formatWorkspaceName(site);
                 const spaceLabel = document.getElementById('jiraSpaceLabel'); if (spaceLabel) spaceLabel.textContent = selectedJiraSpace.name;
                 const projectLabel = document.getElementById('jiraProjectLabel'); if (projectLabel) projectLabel.textContent = boardName;
                 const epicLabel = document.getElementById('jiraSelectedEpicLabel'); if (epicLabel) epicLabel.textContent = item.epicKey || '';
                 document.getElementById('jiraUrlSection').classList.remove('hidden');
-                await fetchJiraDataFromUrl(true, jql);
+                await fetchJiraDataFromUrl(true, hasStructuredTarget ? '' : (item.jql || ''));
             } catch (err) { showToast('Không tải được project gần đây', err.message || 'Vui lòng chọn lại Workspace, Space và Project.', true); }
             finally { jiraRecentProjectLoadInFlight = false; if (button && button.isConnected) button.disabled = false; }
         }
@@ -2260,17 +2263,32 @@
         function jiraCacheKey(p) { return JIRA_CACHE_PREFIX + ((loggedInUser && loggedInUser.email) || 'anon') + ':' + [p.action, p.site || '', p.projectKey || '', p.boardId || ''].join('|'); }
         function purgeJiraCache() { try { Object.keys(localStorage).filter(k => k.indexOf(JIRA_CACHE_PREFIX) === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 
+        function isCacheableJiraProxyData(action, data) {
+            if (!data || data.error || data.success === false) return false;
+            if (action === 'epics') return Array.isArray(data.epics) && data.epics.length > 0;
+            if (action === 'projects') return Array.isArray(data.projects) && data.projects.length > 0;
+            if (action === 'spaces') return Array.isArray(data.spaces) && data.spaces.length > 0;
+            return true;
+        }
+
         function requestJiraProxyJson(params, timeoutMs = 30000) {
             const ttl = JIRA_CACHE_TTL[params.action];
             if (!ttl) return requestJiraProxyJsonRaw(params, timeoutMs);
             const key = jiraCacheKey(params);
             try {
                 const hit = JSON.parse(localStorage.getItem(key) || 'null');
-                if (hit && Date.now() - hit.t < ttl) return Promise.resolve(hit.d);
+                if (hit && Date.now() - hit.t < ttl && isCacheableJiraProxyData(params.action, hit.d)) {
+                    return Promise.resolve(hit.d);
+                }
+                if (hit && !isCacheableJiraProxyData(params.action, hit.d)) {
+                    localStorage.removeItem(key);
+                }
             } catch (e) {}
             if (jiraInflight[key]) return jiraInflight[key];
             const pending = requestJiraProxyJsonRaw(params, timeoutMs).then(data => {
-                try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), d: data })); } catch (e) {}
+                if (isCacheableJiraProxyData(params.action, data)) {
+                    try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), d: data })); } catch (e) {}
+                }
                 return data;
             }).finally(() => { delete jiraInflight[key]; });
             jiraInflight[key] = pending;
@@ -2539,12 +2557,61 @@
                 if (jiraProjectsLoadingForSpace === requestedSpaceId) jiraProjectsLoadingForSpace = '';
             }
         }
+        function rankEpicsForBoard(epics, boardName) {
+            const rawBoard = String(boardName || '').trim();
+            if (!rawBoard || !Array.isArray(epics) || epics.length <= 1) return epics || [];
+            const normBoard = foldText(rawBoard).replace(/[^a-z0-9]+/g, ' ').trim();
+            const codeMatch = rawBoard.match(/^\s*\[?([a-z]{0,4}\d{2,}(?:-\d+)?)\]?(?:\s*[-–—:|]|\s+|$)/i);
+            const boardCode = codeMatch ? foldText(codeMatch[1]) : '';
+            const boardTitle = foldText(codeMatch ? rawBoard.slice(codeMatch[0].length) : rawBoard).replace(/[^a-z0-9]+/g, ' ').trim();
+            const stopWords = new Set(['board', 'kanban', 'scrum', 'project', 'game', 'slot']);
+            const tokens = normBoard.split(/\s+/).filter(w => w.length >= 3 && !stopWords.has(w));
+
+            return epics
+                .map((epic, idx) => {
+                    const normSum = foldText(epic.summary || '').replace(/[^a-z0-9]+/g, ' ').trim();
+                    let score = 0;
+                    if (normSum && normSum === normBoard) score += 1000;
+                    if (boardCode && new RegExp('(?:^|\\s)' + boardCode + '(?:\\s|$)').test(normSum)) score += 500;
+                    if (boardTitle.length >= 3 && normSum.includes(boardTitle)) score += 200;
+                    tokens.forEach(tok => { if (normSum.includes(tok)) score += 25; });
+                    return { epic, score, idx };
+                })
+                .sort((a, b) => (b.score - a.score) || (a.idx - b.idx))
+                .map(entry => entry.epic);
+        }
+
+        async function fetchFallbackSpaceEpics(siteParams, spaceKey, boardName) {
+            const safeKey = String(spaceKey || '').replace(/"/g, '').trim();
+            if (!safeKey) return [];
+            const queries = [
+                `project = "${safeKey}" AND hierarchyLevel = 1 ORDER BY created DESC`,
+                `project = "${safeKey}" AND issuetype = Epic ORDER BY created DESC`
+            ];
+            for (const jql of queries) {
+                try {
+                    const res = await jiraQuery(siteParams, jql, 30000, { fields: 'summary,status,issuetype' });
+                    const issues = Array.isArray(res && res.issues) ? res.issues : [];
+                    if (issues.length) {
+                        const mapped = issues.filter(i => i && i.key).map(i => {
+                            const f = i.fields || {};
+                            return { key: i.key, summary: f.summary || '', status: f.status ? f.status.name : '' };
+                        });
+                        return rankEpicsForBoard(mapped, boardName);
+                    }
+                } catch (ignore) {}
+            }
+            return [];
+        }
+
         async function selectJiraProject(projectKey) {
             selectedJiraProject = jiraProjects.find(project => String(project.id) === String(projectKey)) || null;
             if (!selectedJiraProject || !selectedJiraSite) return;
             const selectedSiteId = String(selectedJiraSite.id);
             const selectedSpaceId = selectedJiraSpace ? String(selectedJiraSpace.id) : '';
+            const selectedSpaceKey = selectedJiraSpace ? String(selectedJiraSpace.key) : '';
             const selectedBoardId = String(selectedJiraProject.id);
+            const selectedBoardName = String(selectedJiraProject.name || '');
             closeJiraCombo('project');
             selectedParentValue = null;
             selectedTargetParentValue = null;
@@ -2553,18 +2620,39 @@
             currentParentKey = null;
             const label = document.getElementById('jiraProjectLabel');
             const toggle = document.getElementById('jiraProjectToggle');
-            if (label) label.textContent = selectedJiraProject.name;
+            if (label) label.textContent = selectedBoardName;
             if (toggle) toggle.disabled = true;
             updateReportLoadButton();
-            jiraBoardCtx = { domain: String(selectedJiraSite.url || '').replace(/\/+$/, ''), projectKey: selectedJiraSpace.key, boardId: selectedBoardId, siteParams: { site: selectedJiraSite.id }, boardName: selectedJiraProject.name, epicSummary: '', parentSummary: '', projectName: selectedJiraProject.name };
+            jiraBoardCtx = { domain: String(selectedJiraSite.url || '').replace(/\/+$/, ''), projectKey: selectedSpaceKey, boardId: selectedBoardId, siteParams: { site: selectedJiraSite.id }, boardName: selectedBoardName, epicSummary: '', parentSummary: '', projectName: selectedBoardName };
             document.getElementById('jiraBoardLabel').innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Đang tải Epic trên board...';
             document.getElementById('jiraBoardLabel').removeAttribute('href');
             document.getElementById('jiraParentSection').classList.remove('hidden');
             document.getElementById('jiraTargetParentSection').classList.add('hidden');
             try {
-                const json = await requestJiraProxyJson({ action: 'epics', site: selectedSiteId, boardId: selectedBoardId });
+                let resolvedEpics = [];
+                try {
+                    const json = await requestJiraProxyJson({
+                        action: 'epics',
+                        site: selectedSiteId,
+                        boardId: selectedBoardId,
+                        projectKey: selectedSpaceKey,
+                        boardName: selectedBoardName
+                    });
+                    resolvedEpics = (json.epics || []).filter(epic => epic.key).map(epic => ({
+                        key: epic.key,
+                        summary: epic.summary || '',
+                        status: epic.status || ''
+                    }));
+                } catch (proxyErr) {
+                    if (/chưa kết nối|hết hạn|thu hồi/i.test(String(proxyErr.message || ''))) throw proxyErr;
+                }
+
+                if (!resolvedEpics.length && selectedSpaceKey) {
+                    resolvedEpics = await fetchFallbackSpaceEpics({ site: selectedSiteId }, selectedSpaceKey, selectedBoardName);
+                }
+
                 if (!selectedJiraSite || String(selectedJiraSite.id) !== selectedSiteId || !selectedJiraSpace || String(selectedJiraSpace.id) !== selectedSpaceId || !selectedJiraProject || String(selectedJiraProject.id) !== selectedBoardId) return;
-                jiraParents = (json.epics || []).filter(epic => epic.key).map(epic => ({ key: epic.key, summary: epic.summary || '', status: epic.status || '' }));
+                jiraParents = resolvedEpics;
                 selectedParentValue = null;
                 selectedTargetParentValue = null;
                 jiraTargetParents = [];
@@ -2573,7 +2661,7 @@
                 const link = jiraBoardCtx.boardId ? `${jiraBoardCtx.domain}/jira/software/c/projects/${encodeURIComponent(jiraBoardCtx.projectKey)}/boards/${jiraBoardCtx.boardId}` : '';
                 document.getElementById('jiraBoardLabel').textContent = link || `${jiraBoardCtx.projectName} · chưa nhận được board ID`;
                 if (link) document.getElementById('jiraBoardLabel').href = link;
-                showToast('Đã tải Epic', `${jiraParents.length} Epic trên board ${jiraBoardCtx.projectName}.`);
+                showToast('Đã tải Epic', `${jiraParents.length} Epic cho ${jiraBoardCtx.projectName}.`);
             } catch (err) {
                 document.getElementById('jiraBoardLabel').textContent = 'Không tải được Epic / board';
                 showToast('Lỗi tải Epic', err.message || 'Không truy vấn được Epic của project.', true);
@@ -2874,7 +2962,7 @@
             }
         
             const isInPlaceDashboardRefresh = Boolean(
-                forceRefresh && !jqlOverride && !document.getElementById('reportDashboard')?.classList.contains('hidden')
+                forceRefresh && !jqlOverride && !jiraRecentProjectLoadInFlight && !document.getElementById('reportDashboard')?.classList.contains('hidden')
             );
             const btn = document.getElementById('btnFetchJira');
             const origHtml = btn.innerHTML;
@@ -3075,14 +3163,56 @@
             }
         }
 
+        function buildBoardTicketsJql({ isEnotion, projectKey, epicKey, parentKey, types = null, orderClause = 'ORDER BY cf[10019] ASC' }) {
+            const safeProject = `"${String(projectKey || '').replace(/"/g, '').trim()}"`;
+            const activeTypes = Array.isArray(types) && types.length
+                ? types
+                : (isEnotion ? ['Bug', 'Improvement', 'Question'] : DEFAULT_TICKET_TYPES);
+            const formattedTypes = activeTypes.map(t => /^[A-Za-z0-9_]+$/.test(t) ? t : `"${t}"`).join(', ');
+            const rawTarget = isEnotion ? epicKey : (parentKey || epicKey);
+            const targetParent = String(rawTarget || '').replace(/"/g, '').trim();
+            const base = `project = ${safeProject} AND parent = ${targetParent} AND type IN (${formattedTypes})`;
+            return orderClause ? `${base} ${orderClause}` : base;
+        }
+
         async function queryBoardTickets(epicKey, parentKey) {
             const ctx = jiraBoardCtx;
             const enotion = isEnotionWorkspace();
-            const jql = enotion
-                ? `project = ${ctx.projectKey} AND parent = ${epicKey} AND type IN (Bug, Improvement, Question) ORDER BY cf[10019] ASC`
-                : `project = ${ctx.projectKey} AND type IN ("Bug/Defect", Improvement, "Q&A") AND parent IN (${epicKey}, ${parentKey}) ORDER BY cf[10019] ASC`;
-            const json = await jiraQuery(ctx.siteParams, jql);
-            return { json, types: enotion ? ['Bug', 'Improvement', 'Question'] : DEFAULT_TICKET_TYPES, dropped: [], jql };
+            let currentTypes = enotion ? ['Bug', 'Improvement', 'Question'] : [...DEFAULT_TICKET_TYPES];
+            const dropped = [];
+            let orderClause = 'ORDER BY cf[10019] ASC';
+
+            for (let attempt = 0; attempt < 6; attempt++) {
+                const jql = buildBoardTicketsJql({
+                    isEnotion: enotion,
+                    projectKey: ctx.projectKey,
+                    epicKey,
+                    parentKey,
+                    types: currentTypes,
+                    orderClause
+                });
+                try {
+                    const json = await jiraQuery(ctx.siteParams, jql);
+                    return { json, types: currentTypes, dropped, jql };
+                } catch (err) {
+                    const msg = String(err.message || '');
+                    const badType = msg.match(/value ['"‘’]([^'"‘’]+)['"‘’] does not exist for the field ['"‘’]?(?:issuetype|issue type|type)/i);
+                    if (badType && currentTypes.length > 1) {
+                        const next = currentTypes.filter(t => t.toLowerCase() !== badType[1].toLowerCase());
+                        if (next.length < currentTypes.length) {
+                            dropped.push(badType[1]);
+                            currentTypes = next;
+                            continue;
+                        }
+                    }
+                    if (orderClause.includes('cf[10019]') && /cf\[10019\]|not able to sort|cannot sort/i.test(msg)) {
+                        orderClause = 'ORDER BY created ASC';
+                        continue;
+                    }
+                    throw err;
+                }
+            }
+            throw new Error('Không dựng được JQL hợp lệ để tải ticket.');
         }
 
         async function selectJiraTargetParent(value) {
