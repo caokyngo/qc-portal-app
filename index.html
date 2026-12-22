@@ -5615,6 +5615,16 @@
             }
         }
 
+        // shortcut: chỉ map mã cc[xxx] sang Cocos, mở rộng khi Epic có prefix engine khác
+        function extractEpicGameEngine(epicText) {
+            const m = String(epicText || '').match(/(?:^|[^a-z0-9])cc(?:\[\s*v?(\d+(?:\.\d+)+|\d{3,4})\s*\]|v?(\d+(?:\.\d+)+|\d{3,4}))(?![a-z0-9.])/i);
+            if (!m) return '';
+            const raw = m[1] || m[2];
+            const ver = raw.includes('.') ? raw : `${raw[0]}.${raw[1]}.${raw.slice(2)}`;
+            return `Cocos v.${ver}`;
+        }
+        console.assert(extractEpicGameEngine('[s00002] Howling Moon - cc373 - C15') === 'Cocos v.3.7.3' && extractEpicGameEngine('cc[213]') === 'Cocos v.2.1.3' && extractEpicGameEngine('CC-373 · No engine') === '', 'extractEpicGameEngine self-check failed');
+
         async function confirmAndCopyReport(skipTagFilter = false) {
             let allowedTags = [];
             
@@ -5739,6 +5749,13 @@
                 if (gameName) reportLines.push('Report for ' + gameName + (dateStr ? ' (' + dateStr + ')' : ''));
                 if (verGame) reportLines.push('Version game: ' + verGame);
                 if (verApp) reportLines.push('Version App: ' + verApp);
+                const activeEpicKey = selectedParentValue || (activeJiraSession && activeJiraSession.parentValue) || '';
+                const activeEpicSummary = (jiraBoardCtx && jiraBoardCtx.epicSummary)
+                    || (activeJiraSession && activeJiraSession.boardCtx && activeJiraSession.boardCtx.epicSummary)
+                    || (activeEpicKey && jiraParents.find(x => x.key === activeEpicKey)?.summary)
+                    || '';
+                const gameEngine = extractEpicGameEngine(activeEpicSummary);
+                if (gameEngine) reportLines.push('Game Engine: ' + gameEngine);
                 
                 if (envText) {
                     if (envText.includes('\n')) {
