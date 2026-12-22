@@ -5621,9 +5621,9 @@
             if (!m) return '';
             const raw = m[1] || m[2];
             const ver = raw.includes('.') ? raw : `${raw[0]}.${raw[1]}.${raw.slice(2)}`;
-            return `Cocos v.${ver}`;
+            return `Cocos v${ver}`;
         }
-        console.assert(extractEpicGameEngine('[s00002] Howling Moon - cc373 - C15') === 'Cocos v.3.7.3' && extractEpicGameEngine('cc[213]') === 'Cocos v.2.1.3' && extractEpicGameEngine('CC-373 · No engine') === '', 'extractEpicGameEngine self-check failed');
+        console.assert(extractEpicGameEngine('[s00002] Howling Moon - cc373 - C15') === 'Cocos v3.7.3' && extractEpicGameEngine('cc[213]') === 'Cocos v2.1.3' && extractEpicGameEngine('CC-373 · No engine') === '', 'extractEpicGameEngine self-check failed');
 
         async function confirmAndCopyReport(skipTagFilter = false) {
             let allowedTags = [];
