@@ -78,8 +78,8 @@ async function sendDeviceReminder(type, now, webhookUrl) {
 
   await sendDiscordPayload(webhookUrl, {
     username: 'Daily Device Reporter',
-    content: '@everyone',
-    allowed_mentions: { parse: ['everyone'] },
+    content: '@QiuCi',
+    allowed_mentions: { parse: ['QiuCi'] },
     embeds: [{
       title,
       description,
