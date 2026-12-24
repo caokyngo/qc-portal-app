@@ -4914,39 +4914,79 @@
                 const plainKey = getPlainTaskKey(taskName);
                 const source = plainKey ? sourceSummaryByExactTask.get(plainKey) : null;
 
-                // 1. Ưu tiên lấy trực tiếp % ở ô cách nhãn 1 ô (c + 2) từ file testcase được mapping trong folder
+                // 1. Ưu tiên tính từ tổng số lượng case theo từng nhóm chia cho Tổng case của OS/task đó
+                //    (tránh sai số làm tròn 0.01% khi gộp Passed + N/A + Not Tested + Warning và tự bù ô trống vào Incomplete)
+                if (source && source.summary && Number(source.total) > 0) {
+                    const summary = source.summary;
+                    const rawTotal = Number(source.total);
+                    const passedCount = (Number(summary.passed) || 0) + (Number(summary.na) || 0) + (Number(summary.notTested) || 0) + (Number(summary.warning) || 0);
+                    const failedCount = Number(summary.failed) || 0;
+                    const blockedCount = Number(summary.blocked) || 0;
+                    const rawIncomplete = Number(summary.incomplete) || 0;
+                    const accountedCount = passedCount + failedCount + blockedCount + rawIncomplete;
+
+                    const pctObj = source.percentages;
+                    const hasOnlyPercentages = (
+                        accountedCount === 0 &&
+                        !source.isMultiDevice &&
+                        pctObj &&
+                        ((Number(pctObj.passed) || 0) + (Number(pctObj.na) || 0) + (Number(pctObj.notTested) || 0) + (Number(pctObj.warning) || 0) +
+                         (Number(pctObj.failed) || 0) + (Number(pctObj.blocked) || 0) + (Number(pctObj.incomplete) || 0)) > 0
+                    );
+
+                    if (!hasOnlyPercentages) {
+                        const blankUnfilled = Math.max(0, rawTotal - accountedCount);
+                        const incompleteCount = rawIncomplete + blankUnfilled;
+                        const denom = Math.max(rawTotal, accountedCount);
+
+                        // Nếu 100% case trên sheet đã thuộc nhóm Passed (task vào IN PROGRESS do status = failed từ bug Jira),
+                        // trả về chuỗi rỗng để giữ nguyên nhãn "failed" trong báo cáo.
+                        if (denom > 0 && passedCount >= denom && failedCount === 0 && blockedCount === 0 && incompleteCount === 0) {
+                            return '';
+                        }
+
+                        const parts = [];
+                        const addGroupCount = (label, count) => {
+                            const amount = Number(count) || 0;
+                            if (!(amount > 0) || !(denom > 0)) return;
+                            const pct = (amount * 100) / denom;
+                            const rounded = Number(pct.toFixed(2));
+                            if (!(rounded > 0)) return;
+                            parts.push(String(rounded) + '% ' + label);
+                        };
+                        addGroupCount('Passed', passedCount);
+                        addGroupCount('Failed', failedCount);
+                        addGroupCount('Blocked', blockedCount);
+                        addGroupCount('Incomplete', incompleteCount);
+                        return parts.join(', ');
+                    }
+                }
+
+                // 2. Dự phòng cho file chỉ có cột % (c + 2) mà không có cột số lượng nguyên (c + 1)
                 if (source && source.percentages) {
                     const pct = source.percentages;
+                    const passedPct = (Number(pct.passed) || 0) + (Number(pct.na) || 0) + (Number(pct.notTested) || 0) + (Number(pct.warning) || 0);
+                    const failedPct = Number(pct.failed) || 0;
+                    const blockedPct = Number(pct.blocked) || 0;
+                    const rawIncPct = Number(pct.incomplete) || 0;
+                    const knownSum = passedPct + failedPct + blockedPct + rawIncPct;
+                    const incompletePct = rawIncPct + (knownSum > 0 && knownSum < 99.95 ? Math.max(0, 100 - knownSum) : 0);
+
+                    if (Number(passedPct.toFixed(2)) >= 100 && failedPct === 0 && blockedPct === 0 && Number(incompletePct.toFixed(2)) === 0) {
+                        return '';
+                    }
+
                     const parts = [];
                     const addPct = (label, val) => {
                         const amount = Number(val) || 0;
-                        if (!(amount > 0)) return;
-                        if (label === 'Passed' && amount >= 100) return;
-                        parts.push(formatPercent(amount) + ' ' + label);
+                        const rounded = Number(amount.toFixed(2));
+                        if (!(rounded > 0)) return;
+                        parts.push(String(rounded) + '% ' + label);
                     };
-                    addPct('Passed', (pct.passed || 0) + (pct.na || 0) + (pct.notTested || 0) + (pct.warning || 0));
-                    addPct('Failed', pct.failed);
-                    addPct('Blocked', pct.blocked);
-                    addPct('Incomplete', pct.incomplete);
-                    return parts.join(', ');
-                }
-
-                // 2. Dự phòng: tính theo count / total của REMAINING/TOTAL nếu file testcase không có cột % ở c + 2
-                if (source && source.summary && Number(source.total) > 0) {
-                    const summary = source.summary;
-                    const total = Number(source.total);
-                    const parts = [];
-                    const addCount = (label, count) => {
-                        const amount = Number(count) || 0;
-                        if (!(amount > 0)) return;
-                        const percentage = amount * 100 / total;
-                        if (label === 'Passed' && percentage >= 100) return;
-                        parts.push(formatPercent(percentage) + ' ' + label);
-                    };
-                    addCount('Passed', (summary.passed || 0) + (summary.na || 0) + (summary.notTested || 0) + (summary.warning || 0));
-                    addCount('Failed', summary.failed);
-                    addCount('Blocked', summary.blocked);
-                    addCount('Incomplete', summary.incomplete);
+                    addPct('Passed', passedPct);
+                    addPct('Failed', failedPct);
+                    addPct('Blocked', blockedPct);
+                    addPct('Incomplete', incompletePct);
                     return parts.join(', ');
                 }
 
@@ -5135,7 +5175,18 @@
                 const timeoutId = setTimeout(() => finish([]), 45000);
                 window[callbackName] = data => finish(data && data.success !== false && Array.isArray(data.summaries) ? data.summaries : []);
                 script = document.createElement('script');
-                script.onerror = () => finish([]);
+                script.onerror = () => {
+                    if (!isResolved && reportGasRoutingMode !== 'universal') {
+                        isResolved = true;
+                        clearTimeout(timeoutId);
+                        delete window[callbackName];
+                        if (script && script.parentNode) script.parentNode.removeChild(script);
+                        reportGasRoutingMode = 'universal';
+                        fetchTaskProgressSummaries(gasUrl, sheetName, taskNames).then(resolve);
+                        return;
+                    }
+                    finish([]);
+                };
                 script.src = fetchUrl.toString();
                 document.body.appendChild(script);
             });
@@ -5183,6 +5234,11 @@
                     clearTimeout(timeoutId);
                     delete window[callbackName];
                     if (script.parentNode) script.parentNode.removeChild(script);
+                    if (reportGasRoutingMode !== 'universal') {
+                        reportGasRoutingMode = 'universal';
+                        fetchGSheetProgressReport(gasUrl, sheetName, options).then(resolve);
+                        return;
+                    }
                     setReportGasAuthUI('unauthorized', 'Cần bấm "Cấp quyền Sheet/Drive" để đọc dữ liệu tiến độ.');
                     resolve(null);
                 };
@@ -5343,6 +5399,11 @@
                     clearTimeout(timer);
                     delete window[callback];
                     cleanup();
+                    if (reportGasRoutingMode !== 'universal') {
+                        reportGasRoutingMode = 'universal';
+                        requestReportApiJsonp(params, timeoutMs).then(resolve, reject);
+                        return;
+                    }
                     setReportGasAuthUI('unauthorized', 'Cần bấm "Cấp quyền Sheet/Drive" để đọc folder testcase.');
                     reject(new Error('Chưa cấp quyền Google Sheet/Drive hoặc lỗi mạng. Hãy bấm nút "Cấp quyền Sheet/Drive" rồi thử lại.'));
                 };
