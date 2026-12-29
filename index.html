@@ -5838,7 +5838,7 @@
                 
                 if (generatedJiraLink) reportLines.push('Link Jira: ' + generatedJiraLink);
                 if (testcaseLinkToUse) reportLines.push('Test case: ' + testcaseLinkToUse);
-                reportLines.push('---------------------------------------------');
+                reportLines.push('---------------------------------');
 
                 reportLines.push('```');
                 reportLines.push('A. [SUMMARY]');
@@ -5856,7 +5856,7 @@
                 } else if (hasUnclosedOthers) {
                     reportLines.push('- IN PROGRESS:\n  + Adhoc: Failed');
                 }
-                reportLines.push('---------------------------------------------');
+                reportLines.push('=================================');
 
                 const specialTagsList = ['improvement', 'question', 'q&a', 'q & a'];
                 const tagDataMap = {}; 
@@ -5956,7 +5956,7 @@
                     reportLines.push('- Không có ticket nào (0 Ticket).');
                 }
 
-                reportLines.push('---------------------------------------------');
+                reportLines.push('=================================');
                 
                 reportLines.push('C. [NOTES]');
                 if (customNotes) {
